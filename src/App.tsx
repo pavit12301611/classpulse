@@ -7,6 +7,7 @@ import {
   HeartHandshake,
   Home,
   LayoutGrid,
+  MessageCircle,
   Moon,
   Search,
   Send,
@@ -21,6 +22,7 @@ import { BagPackerTab } from './components/class/BagPackerTab';
 import { BoardTab } from './components/class/BoardTab';
 import { DigestTab } from './components/class/DigestTab';
 import { FocusTab } from './components/class/FocusTab';
+import { GroupDoubtsTab } from './components/class/GroupDoubtsTab';
 import { HomeTab } from './components/class/HomeTab';
 import { NotesNoticesTab } from './components/class/NotesNoticesTab';
 import { QuizTab } from './components/class/QuizTab';
@@ -694,6 +696,16 @@ export function App() {
                 onToast={showToast}
               />
             )}
+            {tab === 'hub' && (
+              <GroupDoubtsTab
+                snapshot={snapshot}
+                clock={clock}
+                userId={userId}
+                canModerate={canEdit}
+                readOnly={readOnly}
+                onToast={showToast}
+              />
+            )}
             {tab === 'quiz' && (
               <QuizTab
                 snapshot={snapshot}
@@ -771,8 +783,8 @@ export function App() {
             onClick={() => setShowMoreSheet(true)}
             className="flex min-h-[48px] flex-col items-center justify-center rounded-xl text-[11px] font-semibold transition"
             style={{
-              color: ['bag', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
-              background: ['bag', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-grad-soft)' : 'transparent',
+              color: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
+              background: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-grad-soft)' : 'transparent',
             }}
           >
             <LayoutGrid className="mb-0.5 h-5 w-5" aria-hidden="true" />
@@ -807,6 +819,18 @@ export function App() {
             <HeartHandshake className="h-5 w-5" style={{ color: 'var(--cp-danger)' }} />
             <span className="font-bold">I Was Absent</span>
             <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>1-tap catch-up packet</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab('hub');
+              setShowMoreSheet(false);
+            }}
+            className="cp-card cp-card-interactive flex flex-col items-start gap-1.5 p-4 text-left"
+          >
+            <MessageCircle className="h-5 w-5" style={{ color: 'var(--cp-gold)' }} />
+            <span className="font-bold">Tasks &amp; Doubts</span>
+            <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>Group board + anon doubts</span>
           </button>
           {([
             { id: 'quiz', label: 'Quiz & Audio', desc: '3D cards + bus ride audio', icon: FlaskConical },
