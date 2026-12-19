@@ -439,6 +439,14 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
   animation: cp-screen-in 260ms var(--cp-ease-spring) both;
 }
 
+@keyframes cp-modal-pop {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.cp-modal-pop {
+  animation: cp-modal-pop 220ms var(--cp-ease-spring) both;
+}
+
 @keyframes cp-breathe {
   0%, 100% { transform: scale(1); opacity: 0.94; }
   50% { transform: scale(1.06); opacity: 0.7; }
@@ -535,6 +543,6 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cp-screen-in, .cp-ring-soon, .cp-done-pop, .cp-skeleton, .cp-live-dot, .cp-wave-bar, .cp-float-slow, .cp-float-med { animation: none !important; }
+  .cp-screen-in, .cp-modal-pop, .cp-ring-soon, .cp-done-pop, .cp-skeleton, .cp-live-dot, .cp-wave-bar, .cp-float-slow, .cp-float-med { animation: none !important; }
   .cp-btn, .cp-card, .cp-flip-card, .cp-strike-text::after { transition: none !important; }
 }
