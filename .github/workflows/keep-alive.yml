@@ -1,0 +1,33 @@
+name: Daily Keep-Alive Ping
+
+on:
+  schedule:
+    - cron: '30 3 * * *' # 9:00 AM IST daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping /api/healthz
+    runs-on: ubuntu-latest
+    env:
+      HEALTHZ_URL: ${{ vars.HEALTHZ_URL }}
+    steps:
+      - name: Check HEALTHZ_URL
+        if: env.HEALTHZ_URL == ''
+        run: |
+          echo "HEALTHZ_URL variable not configured yet. Set it after first Vercel deploy."
+
+      - name: Call health check endpoint
+        if: env.HEALTHZ_URL != ''
+        run: |
+          STATUS="$(curl -sS -o /tmp/healthz.json -w '%{http_code}' --max-time 15 "$HEALTHZ_URL")"
+          echo "HTTP status: ${STATUS}"
+          if [[ "$STATUS" != "200" ]]; then
+            echo "ERROR: healthz returned HTTP ${STATUS}" >&2
+            exit 1
+          fi
+          jq -e '.ok == true' /tmp/healthz.json >/dev/null
+          echo "Keep-alive ping OK."
