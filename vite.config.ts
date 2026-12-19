@@ -2,6 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+const hasSupabaseEnv = Boolean(process.env.VITE_SUPABASE_URL && process.env.VITE_SUPABASE_PUBLISHABLE_KEY);
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
@@ -19,9 +21,9 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        // Function form prevents empty supabase chunk warnings when env vars are unset
+        // Only emit a separate supabase chunk when env vars include it in the bundle
         manualChunks(id) {
-          if (id.includes('node_modules/@supabase/')) return 'supabase';
+          if (hasSupabaseEnv && id.includes('node_modules/@supabase/')) return 'supabase';
           if (id.includes('node_modules/lucide-react/')) return 'icons';
         },
       },

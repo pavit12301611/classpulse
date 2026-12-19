@@ -159,11 +159,12 @@ export function ChangelogSheet({ open, onClose }: { open: boolean; onClose: () =
     <ModalSheet open={open} title="What's new" onClose={onClose}>
       <ul className="space-y-3 text-sm">
         <li className="border-b pb-3" style={{ borderColor: 'var(--cp-border)' }}>
-          <strong className="block">ClassPulse 5.0 — Soft Clay Study Desk</strong>
+          <strong className="block">ClassPulse 5.2 — Soft Pillowy Clay UI + Poster Refresh Fix</strong>
           <span style={{ color: 'var(--cp-muted)' }}>
-            Student-first claymorphic redesign with concentric varied curves, WAI-ARIA modal focus trapping,
-            dedicated 404 screen for unknown routes, Vitest upgraded to 5.1.2 (0 npm audit findings),
-            and hardened Supabase helper RPC grants (25/25 RLS tables, direct SELECT revoked on class_doubts).
+            Poster route now loads class data directly on refresh/direct link (no ClassPulse fallback flash).
+            Replaced cartoon clouds with clean, comfortable cloud-soft pastel bento boxes.
+            Zero empty chunk warnings when building without env vars.
+            WAI-ARIA modal focus trap, 404 route, Vitest 5.1.2 (0 audit vulns), and hardened Supabase RPC grants are live.
           </span>
         </li>
         <li className="border-b pb-3" style={{ borderColor: 'var(--cp-border)' }}>
