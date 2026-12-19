@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Lang } from '../types';
 import { safeGetLocal, safeSetLocal } from './storage';
 
@@ -101,6 +101,10 @@ const I18nContext = createContext<I18nCtx>({
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => (safeGetLocal(LANG_KEY) === 'hi' ? 'hi' : 'en'));
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const setLang = (next: Lang) => {
     setLangState(next);

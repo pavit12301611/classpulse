@@ -1,46 +1,46 @@
 # ClassPulse — Build Progress & Gate Honesty Log
 
-> **Last updated:** Dec 19, 2026 (`arena/3ee27ed4-classpulse`)
-> **Honesty rule:** No gate, drill, or test is marked `PASS` until actually executed and verified.
+> **Last updated:** Dec 19, 2026 (`main` + ClassPulse 5.3 SEO/PWA/honesty refresh)
+> **Live production URL:** `https://classpulse-blond.vercel.app`
+> **Honesty rule:** No gate, drill, security claim, store listing, or test is marked `PASS` / `COMPLETE` until actually executed and verified.
 
 ## Phase Status
 
 | Phase | Status | Evidence |
 |---|---|---|
-| Phase 0 — Window & Repo Check | **DONE** | Devpost window open (Dec 19, 2026 10:00 AM CST → Jan 18, 2027 4:00 PM CST); public repo `pavit12301611/classpulse` verified |
-| Phase 0 — Supabase Backend (`classpulse-prod`) | **DONE** | `arnlwcvlvdupdzioadyy` (`ap-south-1`, Postgres 17, `ACTIVE_HEALTHY`); 5/5 migrations applied; 21/21 tables RLS enabled |
-| Phase 0 — Gate (a): Recovery-Code Migration Prototype | **PASS** | `supabase/tests/gate_a_recovery_test.sql` → `GATE_A_PASS`, 19/19 `auth.users` FKs covered, 0 leftover rows |
-| Phase 0 — Gate (b): Two-User RLS & Code Leak Harness | **PASS** | `supabase/tests/gate_b_rls_test.sql` → `GATE_B_PASS` (caught & fixed `classes.code` table-level SELECT leak via migration `0005`) |
-| Phase 0 — Gate (c) / G4: Encrypted Backup & Restore Drill | **IN PROGRESS** | `scripts/backup.sh`, `scripts/restore-drill.sh`, `RESTORE.md`, `.github/workflows/backup.yml` ready; awaiting owner `backup_reader` password + `age` keypair + live run |
-| Phase 1 — Design System & Core Utilities | **DONE** | Paper/Ink tokens (`src/index.css`), `src/types.ts`, 14 `src/lib/*` modules, live `10-DEMO` showcase seed (`supabase/seed_showcase.sql`) |
-| Phase 2 — Full UI & All Screens | **DONE** | `PulseHero.tsx` (Canvas 2D), Landing, Join/Create, Fix Access (Golden Rule), Class Workspace (Home, Timetable + Overrides, Deadline Radar, Notices + Read Aloud, Notes + Enhance, Board, Quiz Lab, Tomorrow Digest, Settings/Creator), Teacher Quick View, Printable A4 `/poster`, Privacy EN/HI, Terms, Feedback & Changelog sheets |
-| Phase 3 — Verification, Tests & CI | **DONE (local)** | `tsc --noEmit` clean; Vitest `12/12` passed; Vite build OK; **173.8 KB gzipped JS** (< 200 KB budget); zero `innerHTML`/`dangerouslySetInnerHTML`; `.github/workflows/ci.yml` added |
+| Phase 0 — Window & Repo Check | **DONE** | Public repo `pavit12301611/classpulse`; CI workflow `.github/workflows/ci.yml` passing on `main` |
+| Phase 0 — Supabase Backend (`classpulse-prod`) | **DONE** | `arnlwcvlvdupdzioadyy` (`ap-south-1`, Postgres 17); **25/25** tables RLS enabled; helper RPC `EXECUTE` grants revoked from `PUBLIC`/`anon` (`20261219200000_harden_helper_rpc_grants.sql`); `class_doubts` direct `SELECT` denied |
+| Phase 0 — Gate (a): Recovery-Code Migration Prototype | **PASS** | `supabase/tests/gate_a_recovery_test.sql` → `GATE_A_PASS`, 19/19 `auth.users` FKs covered |
+| Phase 0 — Gate (b): Two-User RLS & Code Leak Harness | **PASS** | `supabase/tests/gate_b_rls_test.sql` → `GATE_B_PASS` (`classes.code` leak fixed via migration `0005`) |
+| Phase 0 — Gate (c) / G4: Encrypted Backup & Restore Drill | **IN PROGRESS** | `scripts/backup.sh`, `scripts/restore-drill.sh`, `RESTORE.md`, `.github/workflows/backup.yml` ready; **backup restore drill NOT yet run — do not claim backups are operationally proven** |
+| Phase 1–2 — Full UI & All Screens | **DONE** | ClassPulse 5.2 soft pillowy pastel clay UI (default light **Warm Study Desk**, matte dark **Night Lamp**), WAI-ARIA `ModalSheet`, 404 `not-found` view, `/poster/:id` direct-link refresh fix, bilingual EN/HI, Bag Packer, Absent Catch-Up, Flashcards, Quiz Lab, Focus Timer (solo), moderated Doubt Box |
+| Phase 3 — Verification, Tests & CI | **DONE (local + CI)** | `tsc --noEmit` clean; Vitest `5.1.2` `16/16` passed; `npm audit` `0` vulnerabilities; Vite builds clean with **zero empty chunk warnings**; total JS gzipped `< 200 KB` budget; zero `innerHTML`/`dangerouslySetInnerHTML` |
+| Phase 4 — SEO & Web Metadata | **DONE (basic)** | `og:*`, Twitter/X card, `canonical`, `robots.txt`, `sitemap.xml`, route-level `<title>`/`<meta name="robots">` (`noindex,nofollow` on private `/c/*`, `/teacher/*`, `/poster/*`, `/fix-access`, and `404`), `192×192` / `512×512` / maskable PNG icons, `apple-touch-icon.png`, initial `<html lang>` & `cp_text_scale` first-paint sync. **SPA still serves `200` shell for unknown paths on Vercel static hosting**; Search Console ownership verification & URL Inspection remain owner-side |
+| Phase 5 — Offline Service Worker PWA | **NOT IMPLEMENTED** | `manifest.webmanifest` + PNG icons exist, but **no `public/sw.js` service worker is bundled** — do not advertise full offline-first PWA installability yet |
+| Phase 6 — Google Play Console / Android | **NOT READY** | Web app only (no Android/TWA project, signed `.aab`, or `/.well-known/assetlinks.json`). Personal Play accounts created after Nov 13, 2023 also require a closed test (12 testers opted in for 14 consecutive days) plus target-audience / Families policy disclosures before production |
 
 ## Feature Gates (G1–G8)
 
 | Gate | Feature | Status | Notes |
 |---|---|---|---|
-| **G1** | Core identity, RLS & Golden Rule recovery | **PARTIAL** | DB/RLS/RPCs passed Gates (a) & (b); live browser OTP upgrade/restore pending owner Dashboard toggles |
-| **G2** | Live Realtime & offline snapshot cache | **PARTIAL** | Implemented (`subscribeToClassChannel`, `idb` cache); live multi-tab test pending anon sign-in toggle |
+| **G1** | Core identity, RLS & Golden Rule recovery | **PARTIAL** | DB/RLS/RPCs passed Gates (a) & (b) + `20261219200000` hardening; real-phone Google Sign-In & Brevo OTP smoke test still owner-side |
+| **G2** | Live Realtime & IndexedDB snapshot cache | **PARTIAL** | Implemented (`subscribeToClassChannel`, `idb` cache); live multi-device testing still owner-side |
 | **G3** | Offline write queue | **HELD** | Not built; offline writes intentionally blocked with honest message |
-| **G4** | Encrypted nightly backup + verified restore drill | **IN PROGRESS** | Scripts & workflow ready; pending owner `age` keypair & `BACKUP_DATABASE_URL` |
-| **G5** | External uptime / health monitoring | **READY** | `api/healthz.js` & `keep-alive.yml` ready; pending Vercel deploy + `HEALTHZ_URL` var |
+| **G4** | Encrypted nightly backup + verified restore drill | **IN PROGRESS** | Scripts & workflow ready; pending owner DB/`backup_reader` password rotation + `age` keypair/`AGE_RECIPIENT`/`BACKUP_DATABASE_URL` + real restore drill |
+| **G5** | External uptime / health monitoring | **PARTIAL** | `https://classpulse-blond.vercel.app/api/healthz` responded `{"ok":true}` in prior check; manual `keep-alive.yml` run to verify `HEALTHZ_URL` still owner-side |
 | **G6** | ClassBrain AI doubt bot / AI quiz gen | **HELD** | Disabled in UI; manual quiz builder works at ₹0 cost |
-| **G7** | Focus Together rooms | **HELD** | Not enabled until G1–G5 pass |
-| **G8** | Anonymous Doubt Box | **HELD** | Not enabled until moderation & retention drill pass |
+| **G7** | Focus Together rooms | **HELD** | **Multi-user rooms NOT built.** Only a solo browser-local Focus Timer (`FocusTab`) is live |
+| **G8** | Anonymous Doubt Box | **PARTIAL** | Exposed in UI with DB anonymity/RLS (`class_doubts` direct `SELECT` revoked, `list_class_doubts` RPC scoped to authenticated class members). **Formal multi-user abuse/flag-spam & moderation QA NOT yet passed** |
 
-## Pending Owner Actions (External Dashboards)
-1. **Supabase Dashboard (`arnlwcvlvdupdzioadyy`) → Auth:**
-   - Enable **Anonymous sign-ins**
-   - Enable **Manual linking**
-   - Change **Email OTP length** from `8` → `6`
-   - Update Auth email templates to show `{{ .Token }}`
-   - Set **Site URL** + **Redirect URLs** after Vercel deploy
-   - Rotate DB password & set `backup_reader` login password
-2. **GitHub Actions (repo vars/secrets):**
-   - Generate `age` keypair → add `AGE_RECIPIENT` variable (keep private key offline!)
-   - Add `BACKUP_DATABASE_URL` secret
-   - Run `backup.yml` & `scripts/restore-drill.sh` to close Gate (c)/G4
-   - Add `HEALTHZ_URL` variable after Vercel deploy
-3. **Vercel Deploy:**
-   - Import `pavit12301611/classpulse` and set `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`
+## Honest Verification Limits (Not Runnable in CI/Sandbox)
+- No automated **Playwright / Chromium E2E** suite yet.
+- No **throttled mobile startup profiling** (passing the `< 200 KB` gzip budget does not guarantee fast startup on slow phones).
+- No automated **keyboard-only / screen-reader** verification of `ModalSheet`.
+- No automated **HTTP security-header curl / penetration test** against production beyond reviewing `vercel.json` and Supabase SQL checks.
+
+## Remaining Owner Actions (External Dashboards & Real Devices)
+1. **Supabase / GitHub Actions:** rotate DB & `backup_reader` passwords, generate `age` keypair (`AGE_RECIPIENT` + `BACKUP_DATABASE_URL`), run `backup.yml` + `scripts/restore-drill.sh` to close G4, and manually run `keep-alive.yml` to verify `HEALTHZ_URL`.
+2. **Real-phone smoke test:** test `320px`–desktop, light/dark themes, Google Sign-In, Brevo OTP, Focus audio, 3D flashcards, keyboard `ModalSheet` flow, `/poster/:id` refresh, and multi-user Doubt Box abuse/moderation (G8).
+3. **Google Search Console (optional):** verify `https://classpulse-blond.vercel.app`, submit `sitemap.xml`, and run URL Inspection on `/`, `/privacy`, `/terms`, and a private `/c/...` route (`noindex,nofollow`).
+4. **Google Play Console (only if targeting Play Store):** build TWA/Android wrapper + signed `.aab` + `/.well-known/assetlinks.json`, declare target audience/Families data practices, and complete closed testing.
+5. **Cosmo Hacks 2026 submission:** due Jan 18, 2027 4:00 PM CST.
