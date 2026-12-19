@@ -6,27 +6,33 @@ import {
   Home,
   LayoutGrid,
   Moon,
+  Search,
   Send,
   Settings,
   Sun,
+  Timer,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AuthModal } from './components/AuthModal';
 import { BoardTab } from './components/class/BoardTab';
 import { DigestTab } from './components/class/DigestTab';
+import { FocusTab } from './components/class/FocusTab';
 import { HomeTab } from './components/class/HomeTab';
 import { NotesNoticesTab } from './components/class/NotesNoticesTab';
 import { QuizTab } from './components/class/QuizTab';
 import { RadarTab } from './components/class/RadarTab';
 import { SettingsTab } from './components/class/SettingsTab';
 import { TimetableTab } from './components/class/TimetableTab';
+import { CommandSearch, type JumpTab } from './components/CommandSearch';
 import { ConnectionChip } from './components/ConnectionChip';
 import { ModalSheet } from './components/Sheets';
 import {
   cloneDemoClassRpc,
   fetchClassSnapshot,
+  fetchUserClasses,
   SHOWCASE_CLASS_ID,
 } from './lib/api';
-import { ensureExplicitAnonymousSession, friendlyAuthError } from './lib/auth';
+import { ensureExplicitAnonymousSession, friendlyAuthError, signOutSession } from './lib/auth';
 import { useOnlineStatus } from './lib/dataSaver';
 import { useI18n } from './lib/i18n';
 import {
@@ -47,7 +53,7 @@ import {
 } from './lib/storage';
 import { getSupabase, subscribeToClassChannel } from './lib/supabase';
 import { createServerClock, type ServerClock } from './lib/time';
-import type { ClassSnapshot, RealtimeStatus, SavedProfile, ThemeMode } from './types';
+import type { ClassRecord, ClassSnapshot, RealtimeStatus, SavedProfile, ThemeMode } from './types';
 import { FixAccessView } from './views/FixAccessView';
 import { JoinCreateView } from './views/JoinView';
 import { LandingView } from './views/LandingView';
@@ -63,8 +69,6 @@ type Route =
   | { name: 'poster'; classId: string; code: string | null }
   | { name: 'privacy' }
   | { name: 'terms' };
-
-type ClassTab = 'home' | 'timetable' | 'radar' | 'notes' | 'board' | 'quiz' | 'digest' | 'settings';
 
 function parseRoute(): Route {
   const path = window.location.pathname;
@@ -90,9 +94,10 @@ export function App() {
   const online = useOnlineStatus();
 
   const [route, setRoute] = useState<Route>(() => parseRoute());
-  const [tab, setTab] = useState<ClassTab>('home');
+  const [tab, setTab] = useState<JumpTab>('home');
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [myClasses, setMyClasses] = useState<ClassRecord[]>([]);
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>(() => listSavedProfiles());
   const [snapshot, setSnapshot] = useState<ClassSnapshot | null>(null);
   const [loadingClass, setLoadingClass] = useState(false);
@@ -105,7 +110,9 @@ export function App() {
   const [createdBanner, setCreatedBanner] = useState<string | null>(null);
   const [posterCode, setPosterCode] = useState<string | null>(null);
 
-  // Sheets
+  // Sheets & Modals
+  const [showAuth, setShowAuth] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
@@ -149,6 +156,18 @@ export function App() {
     safeSetLocal('cp_data_saver', dataSaverPref);
   }, [dataSaverPref]);
 
+  // Global Cmd/Ctrl + K Quick Search shortcut inside a class
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && route.name === 'class' && snapshot) {
+        e.preventDefault();
+        setShowSearch((s) => !s);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [route.name, snapshot]);
+
   // Listen to browser back/forward
   useEffect(() => {
     const onPop = () => setRoute(parseRoute());
@@ -182,6 +201,17 @@ export function App() {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  // Load user's joined classes for the My Classes dashboard on landing
+  useEffect(() => {
+    if (!userId || !online) {
+      setMyClasses([]);
+      return;
+    }
+    void fetchUserClasses(userId)
+      .then((list) => setMyClasses(list))
+      .catch(() => setMyClasses([]));
+  }, [userId, online]);
+
   // Load class snapshot with offline cache fallback + epoch guard
   const refreshClass = useCallback(
     async (classId: string, activeUserId: string | null) => {
@@ -201,7 +231,6 @@ export function App() {
       }
 
       if (!activeUserId) {
-        // Golden Rule: NEVER silently recreate an anonymous user!
         const cached = await readCachedClassSnapshot('anon', classId);
         if (cached) {
           setSnapshot(cached);
@@ -222,7 +251,7 @@ export function App() {
       setLoadError(null);
       try {
         const snap = await fetchClassSnapshot(classId, activeUserId);
-        if (!isEpochCurrent(myEpoch)) return; // Stale response ignored
+        if (!isEpochCurrent(myEpoch)) return;
         setSnapshot(snap);
         setIsLocalPreview(false);
         setClock(createServerClock(snap.serverTimeIso));
@@ -246,14 +275,12 @@ export function App() {
     [online, isLocalPreview, navigate, showToast],
   );
 
-  // Trigger load when entering class / teacher route
   useEffect(() => {
     if (route.name === 'class' || route.name === 'teacher') {
       void refreshClass(route.classId, userId);
     }
   }, [route.name, route.name === 'class' || route.name === 'teacher' ? route.classId : '', userId, refreshClass]);
 
-  // Single-channel Realtime subscription when viewing a live class
   useEffect(() => {
     if (route.name !== 'class' || !snapshot || isLocalPreview || !online || !userId) {
       if (!online) setRealtimeStatus('offline');
@@ -268,13 +295,11 @@ export function App() {
     });
   }, [route, snapshot?.classRecord.id, isLocalPreview, online, userId, refreshClass]);
 
-  // Try the Demo handler
   const handleTryDemo = async () => {
     setBusyDemo(true);
     try {
       const authRes = await ensureExplicitAnonymousSession();
       if ('error' in authRes) {
-        // Fallback smoothly to read-only showcase preview until Dashboard toggles anon sign-ins ON
         setSnapshot(buildShowcasePreviewSnapshot());
         setIsLocalPreview(true);
         setRealtimeStatus('readonly');
@@ -315,6 +340,41 @@ export function App() {
     }
   };
 
+  const handleSignOut = async () => {
+    await signOutSession();
+    setUserId(null);
+    setUserEmail(null);
+    setMyClasses([]);
+    bumpEpoch();
+    showToast('Signed out.');
+    if (route.name !== 'landing') navigate({ name: 'landing' }, '/');
+  };
+
+  const toastEl = toast ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-20 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 rounded-xl px-4 py-3 text-center text-sm font-semibold shadow-xl"
+      style={{ background: 'var(--cp-ink)', color: 'var(--cp-bg)' }}
+    >
+      {toast}
+    </div>
+  ) : null;
+
+  const authModalEl = (
+    <AuthModal
+      open={showAuth}
+      onClose={() => setShowAuth(false)}
+      onSignedIn={(uid, email) => {
+        setUserId(uid);
+        setUserEmail(email);
+        bumpEpoch();
+        showToast(email ? `Welcome, ${email}!` : 'Signed in!');
+      }}
+      onOpenRecoveryCode={() => navigate({ name: 'fix-access' }, '/fix-access')}
+    />
+  );
+
   // Top-level route views
   if (route.name === 'landing') {
     return (
@@ -322,10 +382,20 @@ export function App() {
         <a href="#main-content" className="cp-skip-link">Skip to content</a>
         <LandingView
           savedProfiles={savedProfiles}
+          userEmail={userEmail}
+          myClasses={myClasses}
+          theme={theme}
+          onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          onOpenAuth={() => setShowAuth(true)}
+          onSignOut={() => void handleSignOut()}
           busyDemo={busyDemo}
           onCreate={() => navigate({ name: 'join', mode: 'create', code: '' }, '/join?mode=create')}
           onJoin={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
           onTryDemo={handleTryDemo}
+          onOpenClass={(cid) => {
+            setTab('home');
+            navigate({ name: 'class', classId: cid }, `/c/${cid}`);
+          }}
           onResume={(p) => {
             if (p.lastClassId) {
               navigate({ name: 'class', classId: p.lastClassId }, `/c/${p.lastClassId}`);
@@ -335,9 +405,12 @@ export function App() {
           onOpenTerms={() => navigate({ name: 'terms' }, '/terms')}
           onOpenFeedback={() => setShowFeedback(true)}
           onOpenChangelog={() => setShowChangelog(true)}
+          onToast={showToast}
         />
+        {authModalEl}
         <FeedbackSheet open={showFeedback} onClose={() => setShowFeedback(false)} classId={null} userId={userId} />
         <ChangelogSheet open={showChangelog} onClose={() => setShowChangelog(false)} />
+        {toastEl}
       </>
     );
   }
@@ -374,6 +447,7 @@ export function App() {
             navigate({ name: 'class', classId: info.classId }, `/c/${info.classId}`);
           }}
         />
+        {toastEl}
       </>
     );
   }
@@ -393,6 +467,7 @@ export function App() {
           }}
           onContinueFresh={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
         />
+        {toastEl}
       </>
     );
   }
@@ -435,7 +510,7 @@ export function App() {
       !online,
   );
 
-  const navItems: { id: ClassTab; label: string; icon: typeof Home }[] = [
+  const navItems: { id: JumpTab; label: string; icon: typeof Home }[] = [
     { id: 'home', label: t('navHome'), icon: Home },
     { id: 'timetable', label: t('navTimetable'), icon: CalendarClock },
     { id: 'radar', label: t('navRadar'), icon: BookOpen },
@@ -443,21 +518,21 @@ export function App() {
   ];
 
   return (
-    <div className="min-h-dvh pb-24 flex flex-col">
+    <div className="flex min-h-dvh flex-col pb-24">
       <a href="#main-content" className="cp-skip-link">Skip to content</a>
 
-      {/* Top Sticky App Bar */}
+      {/* Frosted Sticky App Bar */}
       <header
-        className="no-print sticky top-0 z-30 border-b px-3 py-2.5 backdrop-blur"
-        style={{ background: 'color-mix(in srgb, var(--cp-surface) 92%, transparent)', borderColor: 'var(--cp-border)' }}
+        className="no-print sticky top-0 z-30 border-b px-3 py-2.5 backdrop-blur-md"
+        style={{ background: 'var(--cp-surface-glass)', borderColor: 'var(--cp-border)' }}
       >
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => navigate({ name: 'landing' }, '/')}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold"
-              style={{ background: 'var(--cp-copper-strong)', color: 'var(--cp-on-accent)' }}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold shadow-sm"
+              style={{ background: 'var(--cp-grad-brand)', color: 'var(--cp-on-accent)' }}
               aria-label="Back to ClassPulse home"
             >
               CP
@@ -473,13 +548,25 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {snapshot && (
+              <button
+                type="button"
+                onClick={() => setShowSearch(true)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border"
+                style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface)' }}
+                aria-label="Quick Search (Cmd+K)"
+                title="Search (⌘K)"
+              >
+                <Search className="h-4 w-4" />
+              </button>
+            )}
             <ConnectionChip status={realtimeStatus} staleTime={clock.isStale} />
             <button
               type="button"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               className="inline-flex h-9 w-9 items-center justify-center rounded-full border"
-              style={{ borderColor: 'var(--cp-border)' }}
+              style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface)' }}
               aria-label={`Switch to ${theme === 'dark' ? 'Paper light' : 'Ink dark'} theme`}
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -489,9 +576,9 @@ export function App() {
       </header>
 
       {/* Banners */}
-      <div className="mx-auto w-full max-w-3xl px-4 pt-3 space-y-2">
+      <div className="mx-auto w-full max-w-4xl space-y-2 px-4 pt-3">
         {createdBanner && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-sm" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 text-sm" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
             <span>
               Class ready! Share join code: <strong className="font-mono tracking-widest">{createdBanner}</strong>
             </span>
@@ -499,7 +586,7 @@ export function App() {
           </div>
         )}
         {snapshot?.classRecord.is_showcase && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-xs" style={{ background: 'var(--cp-gold-soft)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs" style={{ background: 'var(--cp-gold-soft)', borderColor: 'color-mix(in srgb, var(--cp-gold) 45%, var(--cp-border))' }}>
             <span>
               <strong>{isLocalPreview ? 'Preview showcase:' : 'Showcase demo (read-only):'}</strong>{' '}
               {isLocalPreview
@@ -512,22 +599,22 @@ export function App() {
           </div>
         )}
         {snapshot?.classRecord.archived_at && (
-          <div className="rounded-lg p-3 text-xs font-semibold" style={{ background: 'var(--cp-surface-alt)', color: 'var(--cp-muted)' }}>
+          <div className="rounded-xl p-3 text-xs font-semibold" style={{ background: 'var(--cp-surface-alt)', color: 'var(--cp-muted)' }}>
             This class session is archived (read-only).
           </div>
         )}
       </div>
 
       {/* Main Content Area */}
-      <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 px-4 py-4">
+      <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 px-4 py-4">
         {loadingClass && !snapshot ? (
           <div className="space-y-3" aria-busy="true">
-            <div className="cp-skeleton h-28 w-full" />
-            <div className="cp-skeleton h-16 w-full" />
-            <div className="cp-skeleton h-16 w-full" />
+            <div className="cp-skeleton h-36 w-full" />
+            <div className="cp-skeleton h-20 w-full" />
+            <div className="cp-skeleton h-20 w-full" />
           </div>
         ) : loadError && !snapshot ? (
-          <div className="cp-card p-6 text-center space-y-3">
+          <div className="cp-card space-y-3 p-6 text-center">
             <p className="font-semibold" style={{ color: 'var(--cp-danger)' }}>{loadError}</p>
             <div className="flex justify-center gap-2">
               <button type="button" onClick={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')} className="cp-btn cp-btn-primary">
@@ -548,7 +635,10 @@ export function App() {
                 onOpenTimetable={() => setTab('timetable')}
                 onOpenRadar={() => setTab('radar')}
                 onOpenNotes={() => setTab('notes')}
+                onOpenQuiz={() => setTab('quiz')}
+                onOpenFocus={() => setTab('focus')}
                 onOpenDigest={() => setTab('digest')}
+                onOpenSearch={() => setShowSearch(true)}
                 onCloneSandbox={handleCloneSandbox}
                 onToast={showToast}
               />
@@ -605,6 +695,9 @@ export function App() {
                 onToast={showToast}
               />
             )}
+            {tab === 'focus' && (
+              <FocusTab snapshot={snapshot} onToast={showToast} />
+            )}
             {tab === 'digest' && (
               <DigestTab snapshot={snapshot} clock={clock} onToast={showToast} />
             )}
@@ -637,13 +730,13 @@ export function App() {
         ) : null}
       </main>
 
-      {/* Bottom Navigation Bar — max 5 slots (thumb zone) */}
+      {/* Bottom Navigation Bar — max 5 thumb-zone slots */}
       <nav
-        className="no-print fixed bottom-0 left-0 right-0 z-30 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5"
-        style={{ background: 'var(--cp-surface)', borderColor: 'var(--cp-border)' }}
+        className="no-print fixed bottom-0 left-0 right-0 z-30 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md"
+        style={{ background: 'var(--cp-surface-glass)', borderColor: 'var(--cp-border)' }}
         aria-label="Class navigation"
       >
-        <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
+        <div className="mx-auto grid max-w-4xl grid-cols-5 gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -652,10 +745,10 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className="flex min-h-[48px] flex-col items-center justify-center rounded-lg text-[11px] font-semibold transition"
+                className="flex min-h-[48px] flex-col items-center justify-center rounded-xl text-[11px] font-semibold transition"
                 style={{
                   color: active ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
-                  background: active ? 'var(--cp-gold-soft)' : 'transparent',
+                  background: active ? 'var(--cp-grad-soft)' : 'transparent',
                 }}
                 aria-current={active ? 'page' : undefined}
               >
@@ -667,10 +760,10 @@ export function App() {
           <button
             type="button"
             onClick={() => setShowMoreSheet(true)}
-            className="flex min-h-[48px] flex-col items-center justify-center rounded-lg text-[11px] font-semibold transition"
+            className="flex min-h-[48px] flex-col items-center justify-center rounded-xl text-[11px] font-semibold transition"
             style={{
-              color: ['board', 'quiz', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
-              background: ['board', 'quiz', 'digest', 'settings'].includes(tab) ? 'var(--cp-gold-soft)' : 'transparent',
+              color: ['board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
+              background: ['board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-grad-soft)' : 'transparent',
             }}
           >
             <LayoutGrid className="mb-0.5 h-5 w-5" aria-hidden="true" />
@@ -679,12 +772,13 @@ export function App() {
         </div>
       </nav>
 
-      {/* More Sheet */}
-      <ModalSheet open={showMoreSheet} title="More tools" onClose={() => setShowMoreSheet(false)}>
+      {/* More Studio Sheet */}
+      <ModalSheet open={showMoreSheet} title="Study & Class Tools" onClose={() => setShowMoreSheet(false)}>
         <div className="grid grid-cols-2 gap-3">
           {([
-            { id: 'board', label: 'Board', desc: 'Exams, opportunities & drives', icon: LayoutGrid },
-            { id: 'quiz', label: 'Quiz Lab', desc: 'Self-check MCQs', icon: FlaskConical },
+            { id: 'focus', label: 'Focus Studio', desc: 'Pomodoro + rain audio', icon: Timer },
+            { id: 'quiz', label: 'Quiz & Cards', desc: '3D recall + note converter', icon: FlaskConical },
+            { id: 'board', label: 'Board', desc: 'Exams & opportunities', icon: LayoutGrid },
             { id: 'digest', label: 'Digest', desc: 'Tomorrow for WhatsApp', icon: Send },
             { id: 'settings', label: 'Settings', desc: 'Code, QR, access & theme', icon: Settings },
           ] as const).map((item) => {
@@ -697,7 +791,7 @@ export function App() {
                   setTab(item.id);
                   setShowMoreSheet(false);
                 }}
-                className="cp-card flex flex-col items-start gap-1.5 p-4 text-left hover:opacity-95"
+                className="cp-card cp-card-interactive flex flex-col items-start gap-1.5 p-4 text-left"
               >
                 <Icon className="h-5 w-5" style={{ color: 'var(--cp-copper-strong)' }} />
                 <span className="font-bold">{item.label}</span>
@@ -708,6 +802,17 @@ export function App() {
         </div>
       </ModalSheet>
 
+      {snapshot && (
+        <CommandSearch
+          open={showSearch}
+          onClose={() => setShowSearch(false)}
+          snapshot={snapshot}
+          onJump={(nextTab) => setTab(nextTab)}
+        />
+      )}
+
+      {authModalEl}
+
       <FeedbackSheet
         open={showFeedback}
         onClose={() => setShowFeedback(false)}
@@ -715,17 +820,7 @@ export function App() {
         userId={userId}
       />
 
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 rounded-lg px-4 py-3 text-center text-sm font-semibold shadow-lg"
-          style={{ background: 'var(--cp-ink)', color: 'var(--cp-bg)' }}
-        >
-          {toast}
-        </div>
-      )}
+      {toastEl}
     </div>
   );
 }

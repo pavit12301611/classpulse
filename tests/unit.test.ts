@@ -9,6 +9,7 @@ import {
 } from '../src/lib/code';
 import { detectMimeFromMagicBytes } from '../src/lib/compress';
 import { buildTimetableIcs } from '../src/lib/ics';
+import { buildMcqsFromCards, extractCardsFromNoteText } from '../src/lib/noteToCards';
 import { encodeQrMatrix } from '../src/lib/qr';
 import {
   createServerClock,
@@ -167,5 +168,17 @@ describe('file magic bytes, ICS export & QR encoder', () => {
     // Top-left finder corner must be dark
     expect(qr!.modules[0]![0]).toBe(true);
     expect(qr!.modules[0]![6]).toBe(true);
+  });
+
+  it('extracts flashcards & MCQs offline from Term: Definition notes', () => {
+    const cards = extractCardsFromNoteText(
+      "Ohm's Law: V = I * R\n- Power: P = V * I\n1. Energy: E = P * t\nRandom heading line",
+    );
+    expect(cards.length).toBe(3);
+    expect(cards[0]?.prompt).toBe("What is Ohm's Law?");
+    expect(cards[0]?.answer).toBe('V = I * R');
+    const mcqs = buildMcqsFromCards(cards);
+    expect(mcqs.length).toBe(3);
+    expect(mcqs[0]!.options[mcqs[0]!.correctIdx]).toBe('V = I * R');
   });
 });

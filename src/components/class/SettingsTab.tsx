@@ -26,7 +26,7 @@ import {
   transferCreatorRpc,
   updateMemberRoleOrName,
 } from '../../lib/api';
-import { linkGoogleIdentity, sendUpgradeEmailOtp, verifyUpgradeEmailOtp } from '../../lib/auth';
+import { linkOAuthIdentity, sendUpgradeEmailOtp, signOutSession, verifyUpgradeEmailOtp } from '../../lib/auth';
 import { exportAssignmentsCsv, exportClassJson } from '../../lib/export';
 import { useI18n } from '../../lib/i18n';
 import { formatBytes } from '../../lib/compress';
@@ -336,17 +336,42 @@ export function SettingsTab({
                   <Mail className="h-4 w-4" /> Save
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  const res = await linkGoogleIdentity();
-                  if ('error' in res) onToast(res.error);
-                }}
-                className="cp-btn cp-btn-secondary w-full text-xs"
-              >
-                Or link Google (optional)
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await linkOAuthIdentity('google');
+                    if ('error' in res) onToast(res.error);
+                  }}
+                  className="cp-btn cp-btn-secondary w-full text-xs"
+                >
+                  Link Google
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await linkOAuthIdentity('apple');
+                    if ('error' in res) onToast(`${res.error} (Requires Apple Developer account)`);
+                  }}
+                  className="cp-btn cp-btn-secondary w-full text-xs"
+                >
+                  Link Apple
+                </button>
+              </div>
             </form>
+          )}
+
+          {userEmail && (
+            <button
+              type="button"
+              onClick={async () => {
+                await signOutSession();
+                onToast('Signed out.');
+              }}
+              className="cp-btn cp-btn-secondary w-full text-xs"
+            >
+              Sign out of {userEmail}
+            </button>
           )}
 
           <div className="border-t pt-3" style={{ borderColor: 'var(--cp-border)' }}>
