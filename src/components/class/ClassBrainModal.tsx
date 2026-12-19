@@ -496,7 +496,7 @@ export default function ClassBrainModal({
                 className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl border px-2 text-xs font-bold transition"
                 style={{
                   background: active ? 'var(--cp-grad-brand)' : 'var(--cp-surface)',
-                  color: active ? '#FFFFFF' : 'var(--cp-ink)',
+                  color: active ? 'var(--cp-on-accent)' : 'var(--cp-ink)',
                   borderColor: active ? 'transparent' : 'var(--cp-border)',
                 }}
               >
