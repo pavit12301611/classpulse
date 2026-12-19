@@ -1,33 +1,43 @@
 import {
   ArrowRight,
   Backpack,
-  CalendarClock,
   Check,
-  CheckCircle2,
-  Copy,
-  Headphones,
   HeartHandshake,
-  LogIn,
-  LogOut,
-  Moon,
-  Printer,
+  MessageCircle,
   RotateCw,
   ShieldCheck,
   Sparkles,
-  Sun,
-  X,
 } from 'lucide-react';
-import { useState } from 'react';
-import { EnergyFibres } from '../components/EnergyFibres';
+import { useCallback, useRef, useState } from 'react';
+import { EnergyFibresWebGL, type FibresFrameState } from '../components/EnergyFibresWebGL';
+import { clamp01, createMonoTrack, scrambleText } from '../lib/fibresMath';
 import { useI18n } from '../lib/i18n';
 import type { ClassRecord, SavedProfile, ThemeMode } from '../types';
+
+const HERO_EYE = 'CLASSPULSE 4.0 · SCHOOL OS';
+const HERO_TITLE_L1 = 'Your whole school day';
+const HERO_TITLE_L2 = 'in calm gold flow.';
+const SEC_B_TITLE = 'No missed books. Zero doubt left silent.';
+const SEC_C_TITLE = 'Group tasks, crunch alerts & live notes.';
+const DASH_TITLE = 'Built for real students. Free forever.';
+
+// Smooth text envelope tracks (exact build brief timings!)
+const T = {
+  heroOut: createMonoTrack([[3.3, 1], [4.3, 0]]),
+  secBIn: createMonoTrack([[5.15, 0], [5.85, 1]]),
+  secBOut: createMonoTrack([[6.55, 1], [7.25, 0]]),
+  secCIn: createMonoTrack([[10.65, 0], [11.35, 1]]),
+  secCOut: createMonoTrack([[12.6, 1], [13.3, 0]]),
+  dashIn: createMonoTrack([[18.85, 0], [19.8, 1]]),
+  dashTilt: createMonoTrack([[18.85, 48], [21.2, 0]]),
+  dashY: createMonoTrack([[18.85, 36], [21.4, 0]]),
+  dashScale: createMonoTrack([[18.85, 0.86], [21.4, 1.0]]),
+};
 
 export function LandingView({
   savedProfiles,
   userEmail,
   myClasses,
-  theme,
-  onToggleTheme,
   onOpenAuth,
   onSignOut,
   onCreate,
@@ -38,8 +48,6 @@ export function LandingView({
   onOpenPrivacy,
   onOpenTerms,
   onOpenFeedback,
-  onOpenChangelog,
-  onToast,
   busyDemo,
 }: {
   savedProfiles: SavedProfile[];
@@ -61,475 +69,390 @@ export function LandingView({
   onToast: (msg: string) => void;
   busyDemo: boolean;
 }) {
-  const { t, lang, setLang } = useI18n();
-
-  // Interactive landing sandbox preview state (zero network calls!)
+  const { lang, setLang } = useI18n();
   const [packedDemo, setPackedDemo] = useState<string[]>(['geom']);
   const [demoFlipped, setDemoFlipped] = useState(false);
 
-  const lastProfile = savedProfiles[0];
+  const heroWrapRef = useRef<HTMLDivElement | null>(null);
+  const heroCueRef = useRef<HTMLDivElement | null>(null);
+  const secBRef = useRef<HTMLDivElement | null>(null);
+  const secCRef = useRef<HTMLDivElement | null>(null);
+  const dashRef = useRef<HTMLDivElement | null>(null);
+  const dashScrollRef = useRef<HTMLDivElement | null>(null);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+  const eyeTextRef = useRef<HTMLSpanElement | null>(null);
+  const h1L1Ref = useRef<HTMLSpanElement | null>(null);
+  const h1L2Ref = useRef<HTMLSpanElement | null>(null);
+  const secBTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const secCTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const dashTitleRef = useRef<HTMLHeadingElement | null>(null);
 
-  const togglePack = (id: string) => {
-    setPackedDemo((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const lastScrRef = useRef<Record<string, string>>({});
+  const setScr = (key: string, el: HTMLElement | null, target: string, progress01: number) => {
+    if (!el) return;
+    const next =
+      progress01 >= 1
+        ? target
+        : (() => {
+            const out = scrambleText(target, Math.max(0, progress01) * target.length * 0.028, 0.028);
+            return out.resolved + out.scrambled;
+          })();
+    if (lastScrRef.current[key] !== next) {
+      lastScrRef.current[key] = next;
+      el.textContent = next;
+    }
   };
 
+  const onFrame = useCallback(({ s, tau, introSec }: FibresFrameState) => {
+    if (progressBarRef.current) {
+      progressBarRef.current.style.transform = `scaleX(${clamp01(s / 18)})`;
+    }
+
+    // Intro time-based scramble (Hero arrives 0.8s -> 2.1s, fades out tau 3.3 -> 4.3)
+    const heroFade = T.heroOut.sample(tau);
+    const heroIn = clamp01((introSec - 0.5) / 0.7);
+    const hAlpha = heroIn * heroFade;
+    if (heroWrapRef.current) {
+      heroWrapRef.current.style.opacity = hAlpha.toFixed(3);
+      heroWrapRef.current.style.transform = `translate3d(0, ${((1 - heroFade) * -28).toFixed(1)}px, 0)`;
+      heroWrapRef.current.style.pointerEvents = hAlpha > 0.25 ? 'auto' : 'none';
+    }
+    if (heroCueRef.current) {
+      heroCueRef.current.style.opacity = (clamp01((introSec - 1.4) / 0.7) * clamp01(1 - s * 0.9)).toFixed(3);
+    }
+    setScr('eye', eyeTextRef.current, HERO_EYE, clamp01((introSec - 0.55) / 0.65));
+    setScr('h1a', h1L1Ref.current, HERO_TITLE_L1, clamp01((introSec - 0.8) / 0.85));
+    setScr('h1b', h1L2Ref.current, HERO_TITLE_L2, clamp01((introSec - 1.05) / 0.85));
+
+    // Section B (tau 5.15 -> 7.25)
+    const bAlpha = T.secBIn.sample(tau) * T.secBOut.sample(tau);
+    if (secBRef.current) {
+      secBRef.current.style.opacity = bAlpha.toFixed(3);
+      secBRef.current.style.transform = `translate3d(0, ${((1 - T.secBIn.sample(tau)) * 26 - (1 - T.secBOut.sample(tau)) * 20).toFixed(1)}px, 0)`;
+      secBRef.current.style.pointerEvents = bAlpha > 0.25 ? 'auto' : 'none';
+    }
+    setScr('secB', secBTitleRef.current, SEC_B_TITLE, clamp01((tau - 5.15) / 0.65));
+
+    // Section C (tau 10.65 -> 13.3)
+    const cAlpha = T.secCIn.sample(tau) * T.secCOut.sample(tau);
+    if (secCRef.current) {
+      secCRef.current.style.opacity = cAlpha.toFixed(3);
+      secCRef.current.style.transform = `translate3d(0, ${((1 - T.secCIn.sample(tau)) * 26 - (1 - T.secCOut.sample(tau)) * 20).toFixed(1)}px, 0)`;
+      secCRef.current.style.pointerEvents = cAlpha > 0.25 ? 'auto' : 'none';
+    }
+    setScr('secC', secCTitleRef.current, SEC_C_TITLE, clamp01((tau - 10.65) / 0.65));
+
+    // Rising Product Dashboard emerging from radial cone iris (48 deg -> 0 deg!)
+    const dAlpha = T.dashIn.sample(tau);
+    const tilt = T.dashTilt.sample(tau);
+    const dY = T.dashY.sample(tau);
+    const dScale = T.dashScale.sample(tau);
+    if (dashRef.current) {
+      dashRef.current.style.opacity = dAlpha.toFixed(3);
+      dashRef.current.style.pointerEvents = dAlpha > 0.25 ? 'auto' : 'none';
+    }
+    if (dashScrollRef.current) {
+      dashScrollRef.current.style.transform = `perspective(1400px) translate3d(0, ${dY.toFixed(1)}vh, 0) rotateX(${tilt.toFixed(2)}deg) scale(${dScale.toFixed(3)})`;
+      dashScrollRef.current.style.transformOrigin = '50% 0%';
+    }
+    setScr('dash', dashTitleRef.current, DASH_TITLE, clamp01((tau - 19.0) / 0.8));
+  }, []);
+
+  const lastProfile = savedProfiles[0];
+  const togglePack = (id: string) => setPackedDemo((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const bagPreviewItems = [
-    { id: 'lab', label: 'Lab coat + Practical file', meta: 'SUBSTITUTION · CS/Phy Lab' },
-    { id: 'ray', label: 'Ray Diagram Worksheet', meta: 'Homework due 8:00 AM' },
-    { id: 'geom', label: 'Geometry box & Maths copy', meta: 'Period 3 · Room 12' },
-  ];
-
-  const crunchBars = [
-    { day: 'Mon', h: 24, label: '1', color: 'var(--cp-info)' },
-    { day: 'Tue', h: 16, label: '—', color: 'var(--cp-success)' },
-    { day: 'Wed', h: 48, label: '2', color: 'var(--cp-gold)' },
-    { day: 'Thu', h: 92, label: '4', color: 'var(--cp-danger)' },
-    { day: 'Fri', h: 32, label: '1', color: 'var(--cp-info)' },
-    { day: 'Sat', h: 18, label: '—', color: 'var(--cp-success)' },
-    { day: 'Sun', h: 20, label: '—', color: 'var(--cp-success)' },
-  ];
-
-  const digestSample = `Class 10-B · Tomorrow\n• 08:00 CS Lab (SUBSTITUTION)\n• 08:50 Physics (Lab 1)\n• Pack: Lab coat + Ray Diagram\n• Due: Ray Diagram Worksheet`;
+    ['lab', 'Lab coat + Practical file', 'SUBSTITUTION · Physics Lab'],
+    ['ray', 'Ray Diagram Worksheet', 'Homework due 8:00 AM'],
+    ['geom', 'Geometry box & Maths copy', 'Period 3 · Room 12'],
+  ] as const;
+  const crunchBars = [['Mon', 24, '#60a5fa'], ['Tue', 16, '#34d399'], ['Wed', 52, '#e7bd64'], ['Thu', 92, '#f87171'], ['Fri', 34, '#60a5fa'], ['Sat', 18, '#34d399'], ['Sun', 20, '#34d399']] as const;
+  const serif = { fontFamily: "'Fraunces',Georgia,serif", color: '#f7e6c4' };
+  const pill = 'rounded-full border backdrop-blur-md border-[#f7e6c4]/25 bg-[#0e0904]/60 text-[#f7e6c4]';
+  const badge = 'inline-flex items-center gap-1.5 rounded-full border border-[#e7bd64]/30 bg-[#0e0904]/65 px-3 py-1.5 text-xs backdrop-blur-md';
+  const ctaGold = 'inline-flex min-h-[42px] items-center gap-2 rounded-full bg-gradient-to-br from-[#f7e6c4] via-[#e7bd64] to-[#a56e36] px-5 text-xs font-bold uppercase tracking-wider text-[#0e0904]';
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      {/* Hairline Frosted Glass Header */}
-      <header
-        className="no-print sticky top-0 z-30 border-b backdrop-blur-md"
-        style={{
-          background: 'var(--cp-surface-glass)',
-          borderColor: 'var(--cp-border)',
-        }}
-      >
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3">
-          <div className="flex items-center gap-2.5 font-extrabold tracking-tight">
-            <span
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-xs font-extrabold"
-              style={{ background: 'var(--cp-grad-brand)', color: 'var(--cp-on-accent)' }}
-              aria-hidden="true"
-            >
-              CP
-            </span>
-            <span className="text-base">{t('brand')}</span>
-            <span className="hidden rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-widest sm:inline-block" style={{ borderColor: 'color-mix(in srgb, var(--cp-gold) 40%, transparent)', color: 'var(--cp-copper-strong)' }}>
-              Grid OS
-            </span>
-          </div>
+    <div className="relative min-h-screen" style={{ background: '#0e0904', color: '#f7e6c4' }}>
+      {/* Live WebGL2 Energy Fibres Background Stage */}
+      <EnergyFibresWebGL onFrame={onFrame} />
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+      {/* Ultra-thin scroll progress hairline */}
+      <div className="fixed left-0 right-0 top-0 z-40 h-[2px]" style={{ background: 'rgba(231,189,100,0.12)' }}>
+        <div
+          ref={progressBarRef}
+          className="h-full origin-left"
+          style={{ background: 'linear-gradient(90deg, #a56e36, #e7bd64, #f7e6c4)', transform: 'scaleX(0)' }}
+        />
+      </div>
+
+      {/* Fixed Minimal Corner Navigation (exact Ambrel framing) */}
+      <header className="fixed left-0 right-0 top-0 z-30 flex items-center justify-between px-4 py-4 sm:px-8">
+        <a
+          href="#top"
+          onClick={(e) => {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className="flex items-center gap-2.5 text-sm font-bold tracking-wide"
+          style={{ color: '#f7e6c4' }}
+        >
+          <span
+            className="flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-black"
+            style={{
+              borderColor: 'rgba(231,189,100,0.5)',
+              background: 'rgba(14,9,4,0.65)',
+              color: '#e7bd64',
+              boxShadow: '0 0 18px rgba(231,189,100,0.2)',
+            }}
+          >
+            CP
+          </span>
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em]">ClassPulse</span>
+        </a>
+
+        <nav className="flex items-center gap-2 sm:gap-3" aria-label="Quick actions">
+          <button
+            type="button"
+            onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+            className="rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-md transition hover:border-[#e7bd64]"
+            style={{ borderColor: 'rgba(247,230,196,0.2)', background: 'rgba(14,9,4,0.55)', color: '#f7e6c4' }}
+          >
+            {lang === 'en' ? 'हिन्दी' : 'EN'}
+          </button>
+          <button
+            type="button"
+            onClick={onJoin}
+            className="hidden rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-md transition hover:border-[#e7bd64] sm:inline-flex"
+            style={{ borderColor: 'rgba(247,230,196,0.22)', background: 'rgba(14,9,4,0.55)', color: '#f7e6c4' }}
+          >
+            Join Class
+          </button>
+          {userEmail ? (
             <button
               type="button"
-              onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
-              className="cp-btn cp-btn-secondary min-h-[38px] px-2.5 text-xs sm:px-3"
-              aria-label="Toggle language"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-md"
+              style={{ borderColor: 'rgba(231,189,100,0.45)', background: 'rgba(14,9,4,0.65)', color: '#e7bd64' }}
             >
-              {lang === 'en' ? 'हिन्दी' : 'EN'}
+              Sign Out
             </button>
+          ) : (
             <button
               type="button"
-              onClick={onToggleTheme}
-              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg border"
-              style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface)' }}
-              aria-label={`Switch to ${theme === 'dark' ? 'Daylight Grid' : 'Ambrel Obsidian'} theme`}
+              onClick={onOpenAuth}
+              className="inline-flex items-center gap-1 rounded-full border px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider backdrop-blur-md transition hover:border-[#e7bd64]"
+              style={{ borderColor: 'rgba(231,189,100,0.45)', background: 'rgba(14,9,4,0.65)', color: '#e7bd64' }}
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              Sign In
             </button>
-            {userEmail ? (
-              <button
-                type="button"
-                onClick={onSignOut}
-                className="cp-btn cp-btn-secondary min-h-[38px] px-3 text-xs"
-                title={`Signed in as ${userEmail}`}
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Sign out</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                className="cp-btn cp-btn-gold min-h-[38px] px-3 text-xs font-bold"
-              >
-                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Sign in</span>
-              </button>
-            )}
-          </div>
-        </div>
+          )}
+        </nav>
       </header>
 
-      <main id="main-content" className="w-full flex-1">
-        {/* Ambrel Gold-Filament Hero */}
-        <section className="relative overflow-hidden border-b" style={{ borderColor: 'var(--cp-border)' }}>
-          <EnergyFibres theme={theme} />
-          <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-12 pt-14 text-center sm:pb-16 sm:pt-20">
-            <div className="mb-5 flex flex-wrap items-center justify-center gap-2">
-              <span className="cp-pill">
-                <span className="cp-live-dot h-2 w-2 rounded-full" style={{ background: 'var(--cp-gold)' }} />
-                Cosmo Hacks 2026 · Free Forever
-              </span>
-              <span className="rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest" style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface-glass)', color: 'var(--cp-muted)' }}>
-                Google &amp; Email Sign-In Live
-              </span>
-            </div>
+      {/* Fixed Stage holding the 4 flowing scroll-synchronized story overlays */}
+      <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center px-4 sm:px-10">
+        {/* 1. HERO (0 -> 4.3) */}
+        <div
+          ref={heroWrapRef}
+          className="pointer-events-auto absolute inset-x-4 top-[22vh] mx-auto max-w-2xl sm:inset-x-auto sm:left-[7vw] sm:top-[28vh] sm:mx-0"
+          style={{ willChange: 'transform, opacity' }}
+        >
+          <p
+            className="mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.22em]"
+            style={{
+              borderColor: 'rgba(231,189,100,0.35)',
+              background: 'rgba(14,9,4,0.6)',
+              color: '#e7bd64',
+            }}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            <span ref={eyeTextRef}>{HERO_EYE}</span>
+          </p>
+          <h1
+            className="text-4xl font-bold leading-[1.06] tracking-tight sm:text-6xl"
+            style={{ ...serif, textShadow: '0 0 36px rgba(231,189,100,0.22)' }}
+          >
+            <span ref={h1L1Ref} className="block">{HERO_TITLE_L1}</span>
+            <span ref={h1L2Ref} className="block text-[#e7bd64]">{HERO_TITLE_L2}</span>
+          </h1>
+          <p className="mt-4 max-w-lg text-sm leading-relaxed text-[#f7e6c4]/80 sm:text-base">
+            Live timetable, Bag Packer, &ldquo;I Was Absent&rdquo; catch-up, Group Task Board &amp; Anonymous Doubt Box — one calm hub for students.
+          </p>
 
-            <h1 className="mx-auto max-w-4xl text-4xl font-extrabold leading-[1.04] tracking-tight sm:text-6xl">
-              Your whole class, running like a{' '}
-              <span className="cp-text-gradient">smart grid.</span>
-            </h1>
-
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed sm:text-lg" style={{ color: 'var(--cp-muted)' }}>
-              One live brain replaces 200 buried WhatsApp messages. Auto-packs tomorrow&apos;s school bag,
-              catches up absent days in one tap, flags exam crunch weeks early, and reads flashcards aloud on the bus ride.
-            </p>
-
-            {/* Primary CTA Stack */}
-            <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <button type="button" onClick={onJoin} className="cp-btn cp-btn-primary px-6">
-                {t('joinClass')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button type="button" onClick={onCreate} className="cp-btn cp-btn-secondary px-5">
-                {t('createClass')}
-              </button>
-              <button
-                type="button"
-                onClick={onTryDemo}
-                disabled={busyDemo}
-                className="cp-btn cp-btn-gold px-5"
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                {busyDemo ? 'Loading demo...' : t('tryDemo')}
-              </button>
-            </div>
-
-            <p className="mt-4 text-xs" style={{ color: 'var(--cp-muted)' }}>
-              Students join in 2 taps with a code — no sign-in wall · Or{' '}
-              <button
-                type="button"
-                onClick={onOpenAuth}
-                className="font-semibold underline"
-                style={{ color: 'var(--cp-copper-strong)' }}
-              >
-                {userEmail ? `Signed in (${userEmail})` : 'Continue with Google / Email'}
-              </button>
-            </p>
-
-            {/* My Classes / Quick Resume Strip */}
-            {(myClasses.length > 0 || lastProfile) && (
-              <div className="mx-auto mt-8 max-w-3xl text-left">
-                {myClasses.length > 0 ? (
-                  <div className="cp-card-glass p-4">
-                    <p className="mb-2.5 font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--cp-copper-strong)' }}>
-                      My synced classes
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {myClasses.slice(0, 4).map((cls) => (
-                        <button
-                          key={cls.id}
-                          type="button"
-                          onClick={() => onOpenClass(cls.id)}
-                          className="cp-card cp-card-interactive flex items-center justify-between gap-2 p-3 text-left"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-bold">{cls.name}</p>
-                            <p className="font-mono text-[10px] uppercase" style={{ color: 'var(--cp-muted)' }}>
-                              {cls.my_role ?? 'member'}
-                            </p>
-                          </div>
-                          <ArrowRight className="h-4 w-4 shrink-0" style={{ color: 'var(--cp-gold)' }} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : lastProfile ? (
-                  <div className="cp-card-glass flex flex-wrap items-center justify-between gap-3 p-3.5">
-                    <span className="text-sm">
-                      {lastProfile.avatarEmoji} Continue as <strong>{lastProfile.displayName}</strong>
-                      {lastProfile.lastClassName ? (
-                        <> in <strong>{lastProfile.lastClassName}</strong></>
-                      ) : null}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onResume(lastProfile)}
-                      className="cp-btn cp-btn-secondary min-h-[36px] px-3 text-xs"
-                    >
-                      Open class →
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Precision Telemetry Strip */}
-        <section className="border-b" style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface)' }}>
-          <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x divide-y sm:grid-cols-4 sm:divide-y-0" style={{ borderColor: 'var(--cp-border)' }}>
-            {[
-              { k: '21 / 21', v: 'RLS tables locked' },
-              { k: '0 ₹ / mo', v: 'Free-tier architecture' },
-              { k: '2 taps', v: 'Zero-wall code join' },
-              { k: 'EN · हिन्दी', v: 'Bilingual & bus audio' },
-            ].map((m) => (
-              <div key={m.k} className="px-4 py-4 text-center" style={{ borderColor: 'var(--cp-border)' }}>
-                <p className="font-mono text-lg font-extrabold tabular-nums sm:text-xl" style={{ color: 'var(--cp-copper-strong)' }}>{m.k}</p>
-                <p className="mt-0.5 text-[11px] font-medium" style={{ color: 'var(--cp-muted)' }}>{m.v}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Ambrel Hairline Bento: Try the Real-Life Student Solvers Live */}
-        <section className="mx-auto w-full max-w-6xl px-4 py-12">
-          <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-            <div>
-              <span className="cp-pill mb-2">Interactive Preview</span>
-              <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                Built for real school mornings — try it right here.
-              </h2>
-            </div>
-            <p className="font-mono text-[11px] uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>
-              Zero sign-in required
-            </p>
+          <div className="mt-6 flex flex-wrap items-center gap-2.5">
+            <button type="button" onClick={onTryDemo} disabled={busyDemo} className={`${ctaGold} min-h-[44px] shadow-lg transition hover:scale-[1.02]`}>
+              {busyDemo ? 'Opening…' : 'Try Live Demo'} <ArrowRight className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={onCreate} className={`${pill} inline-flex min-h-[44px] items-center px-5 text-xs font-bold uppercase tracking-wider hover:border-[#e7bd64]`}>
+              Create Class
+            </button>
+            <button type="button" onClick={onJoin} className={`${pill} inline-flex min-h-[44px] items-center px-5 text-xs font-bold uppercase tracking-wider hover:border-[#e7bd64]`}>
+              Join Code
+            </button>
           </div>
 
-          <div className="cp-grid-frame grid-cols-1 md:grid-cols-12">
-            {/* Tile 1: Interactive Bag Packer Preview */}
-            <div className="cp-grid-cell flex flex-col justify-between gap-4 p-6 md:col-span-6">
-              <div>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--cp-copper-strong)' }}>
-                    <Backpack className="h-4 w-4" aria-hidden="true" /> Smart Bag Packer
-                  </span>
-                  <span className="font-mono text-xs font-bold tabular-nums" style={{ color: packedDemo.length === 3 ? 'var(--cp-success)' : 'var(--cp-muted)' }}>
-                    {packedDemo.length} / 3 packed
-                  </span>
-                </div>
-                <h3 className="text-lg font-extrabold">Kal ka bag — auto-built from substitutions</h3>
-                <p className="mt-1 text-xs" style={{ color: 'var(--cp-muted)' }}>
-                  Tap an item below to pack it before bed:
-                </p>
-                <div className="mt-3.5 space-y-2">
-                  {bagPreviewItems.map((item) => {
-                    const done = packedDemo.includes(item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => togglePack(item.id)}
-                        className="flex w-full items-center justify-between gap-2 rounded-xl border p-3 text-left transition"
-                        style={{
-                          borderColor: done ? 'var(--cp-success)' : 'var(--cp-border)',
-                          background: done ? 'var(--cp-success-soft)' : 'var(--cp-surface-alt)',
-                        }}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded border"
-                            style={{
-                              background: done ? 'var(--cp-success)' : 'transparent',
-                              borderColor: done ? 'var(--cp-success)' : 'var(--cp-border-strong)',
-                              color: '#0B0D12',
-                            }}
-                          >
-                            {done && <Check className="h-3.5 w-3.5 stroke-[3]" />}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="cp-strike-text truncate text-sm font-semibold" data-done={done}>{item.label}</p>
-                            <p className="truncate text-[11px]" style={{ color: 'var(--cp-muted)' }}>{item.meta}</p>
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              {packedDemo.length === 3 && (
-                <p className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--cp-success)' }}>
-                  <CheckCircle2 className="h-4 w-4" /> Morning Ready! Zero forgotten copies.
-                </p>
+          {(lastProfile || myClasses.length > 0) && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {myClasses.slice(0, 2).map((c) => (
+                <button key={c.id} type="button" onClick={() => onOpenClass(c.id)} className={`${pill} px-3 py-1 text-[11px] font-semibold`}>
+                  Open {c.name} →
+                </button>
+              ))}
+              {lastProfile && myClasses.length === 0 && (
+                <button type="button" onClick={() => onResume(lastProfile)} className={`${pill} px-3 py-1 text-[11px] font-semibold`}>
+                  Resume {lastProfile.lastClassName} →
+                </button>
               )}
             </div>
+          )}
+        </div>
 
-            {/* Tile 2: 7-Day Crunch Meter Preview */}
-            <div className="cp-grid-cell flex flex-col justify-between gap-4 p-6 md:col-span-6">
-              <div>
-                <p className="mb-1 font-mono text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--cp-danger)' }}>
-                  7-Day Crunch Meter
-                </p>
-                <h3 className="text-lg font-extrabold">Catch heavy exam weeks before Sunday panic</h3>
-                <div className="mt-5 grid grid-cols-7 gap-2">
-                  {crunchBars.map((b) => (
-                    <div key={b.day} className="flex flex-col items-center gap-1.5 rounded-lg p-2" style={{ background: 'var(--cp-surface-alt)' }}>
-                      <div className="flex h-20 w-full items-end justify-center">
-                        <div className="w-full max-w-[22px] rounded-t-md" style={{ height: `${b.h}%`, background: b.color }} />
+        {/* Scroll Cue */}
+        <div
+          ref={heroCueRef}
+          className="fixed bottom-7 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-[#f7e6c4]/70"
+        >
+          <span>Scroll to explore</span>
+          <span className="animate-bounce text-sm text-[#e7bd64]" aria-hidden="true">↓</span>
+        </div>
+
+        {/* 2. SECTION B (tau 5.15 -> 7.25) */}
+        <div
+          ref={secBRef}
+          className="absolute inset-x-4 mx-auto max-w-2xl text-center opacity-0 sm:left-[7vw] sm:right-auto sm:text-left"
+          style={{ willChange: 'transform, opacity' }}
+        >
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-[#e7bd64]">01 · Daily Rescue</p>
+          <h2 ref={secBTitleRef} className="mt-2 text-3xl font-bold leading-tight sm:text-5xl" style={{ ...serif, textShadow: '0 0 28px rgba(231,189,100,0.2)' }}>
+            {SEC_B_TITLE}
+          </h2>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-[#f7e6c4]/80">
+            Bag Packer reads tomorrow&apos;s substitutions automatically so you never forget your lab coat. Missed school? One tap bundles homework, notes &amp; new deadlines.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2 sm:justify-start">
+            <span className={badge}><Backpack className="h-3.5 w-3.5 text-[#e7bd64]" /> Auto Bag Packer</span>
+            <span className={badge}><HeartHandshake className="h-3.5 w-3.5 text-[#f87171]" /> I Was Absent</span>
+            <span className={badge}><MessageCircle className="h-3.5 w-3.5 text-[#e7bd64]" /> Safe Doubt Box</span>
+          </div>
+        </div>
+
+        {/* 3. SECTION C (tau 10.65 -> 13.3) */}
+        <div
+          ref={secCRef}
+          className="absolute inset-x-4 mx-auto max-w-2xl text-center opacity-0 sm:left-auto sm:right-[7vw] sm:text-right"
+          style={{ willChange: 'transform, opacity' }}
+        >
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-[#e7bd64]">02 · Team &amp; Calm Focus</p>
+          <h2 ref={secCTitleRef} className="mt-2 text-3xl font-bold leading-tight sm:text-5xl" style={{ ...serif, textShadow: '0 0 28px rgba(231,189,100,0.2)' }}>
+            {SEC_C_TITLE}
+          </h2>
+          <p className="mt-3 ml-auto max-w-md text-sm leading-relaxed text-[#f7e6c4]/80">
+            Split projects on a live To do / Doing / Done board. Spot overloaded exam days with the 7-Day Crunch Meter. Listen to flashcards on the school bus.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2 sm:justify-end">
+            <span className={badge}>🎧 Bus Ride Audio</span>
+            <span className={badge}><ShieldCheck className="h-3.5 w-3.5 text-[#34d399]" /> Abuse Filter + RLS</span>
+          </div>
+        </div>
+
+        {/* 4. RISING PRODUCT DASHBOARD from Radial Cone Iris (48° -> 0°!) */}
+        <div
+          ref={dashRef}
+          className="absolute inset-0 flex items-center justify-center overflow-y-auto px-4 pb-10 pt-20 opacity-0"
+        >
+          <div ref={dashScrollRef} className="my-auto w-full max-w-5xl" style={{ willChange: 'transform' }}>
+            <div className="mb-4 text-center">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.24em] text-[#e7bd64]">03 · Live Workspace Preview</p>
+              <h2 ref={dashTitleRef} className="mt-1 text-2xl font-bold sm:text-4xl" style={serif}>{DASH_TITLE}</h2>
+            </div>
+
+            <div className="rounded-3xl border border-[#e7bd64]/30 bg-gradient-to-br from-[#160e07]/90 to-[#0e0904]/95 p-4 shadow-2xl backdrop-blur-xl sm:p-6">
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="rounded-2xl border border-[#f7e6c4]/12 bg-[#f7e6c4]/[0.03] p-4">
+                  <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest text-[#e7bd64]">
+                    <Backpack className="h-3.5 w-3.5" /> Bag Packer
+                  </p>
+                  <div className="space-y-2">
+                    {bagPreviewItems.map(([id, label, meta]) => {
+                      const on = packedDemo.includes(id);
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => togglePack(id)}
+                          className={`flex w-full items-start gap-2 rounded-xl border p-2.5 text-left text-xs transition ${on ? 'border-emerald-400/45 bg-emerald-400/10' : 'border-[#f7e6c4]/12 bg-[#0e0904]/40'}`}
+                        >
+                          <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? 'border-emerald-400 bg-emerald-400 text-[#0e0904]' : 'border-[#f7e6c4]/30'}`}>
+                            {on && <Check className="h-3 w-3" />}
+                          </span>
+                          <span>
+                            <span className={on ? 'block font-semibold line-through opacity-75' : 'block font-semibold'}>{label}</span>
+                            <span className="text-[10px] text-[#f7e6c4]/60">{meta}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-col justify-between rounded-2xl border border-[#f7e6c4]/12 bg-[#f7e6c4]/[0.03] p-4">
+                  <div>
+                    <p className="mb-1 font-mono text-[10px] font-bold uppercase tracking-widest text-[#e7bd64]">7-Day Crunch Meter</p>
+                    <p className="text-xs text-[#f7e6c4]/70">Thu looks packed (4 items). Start Wed!</p>
+                  </div>
+                  <div className="mt-4 flex h-28 items-end justify-between gap-2">
+                    {crunchBars.map(([day, h, color]) => (
+                      <div key={day} className="flex flex-1 flex-col items-center gap-1">
+                        <div className="w-full rounded-t-md opacity-90" style={{ height: `${h}%`, background: color }} />
+                        <span className="font-mono text-[9px] text-[#f7e6c4]/60">{day}</span>
                       </div>
-                      <span className="font-mono text-[10px] font-bold">{b.day}</span>
-                      <span className="text-[10px] tabular-nums" style={{ color: 'var(--cp-muted)' }}>{b.label}</span>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#f7e6c4]/12 bg-[#f7e6c4]/[0.03] p-4">
+                  <button
+                    type="button"
+                    onClick={() => setDemoFlipped((v) => !v)}
+                    className="flex flex-1 flex-col justify-between rounded-xl border border-[#e7bd64]/35 bg-[#e7bd64]/10 p-3 text-left"
+                  >
+                    <span className="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-[#e7bd64]">
+                      <span>{demoFlipped ? 'Answer' : 'Tap to flip'}</span>
+                      <RotateCw className="h-3 w-3" />
+                    </span>
+                    <span className="mt-2 text-xs font-bold leading-snug">
+                      {demoFlipped ? 'V = I × R (Voltage = Current × Resistance)' : 'What does Ohm’s Law state?'}
+                    </span>
+                  </button>
+                  <div className="rounded-xl border border-[#f7e6c4]/12 bg-[#0e0904]/45 p-2.5 text-[11px]">
+                    <p className="font-bold text-[#e7bd64]">Anon Doubt · 9 Me too!</p>
+                    <p className="mt-0.5 truncate text-[#f7e6c4]/80">Why is parallel resistance smaller?</p>
+                  </div>
                 </div>
               </div>
-              <p className="rounded-xl border p-3 text-xs leading-relaxed" style={{ background: 'var(--cp-grad-soft)', borderColor: 'color-mix(in srgb, var(--cp-gold) 30%, transparent)' }}>
-                <strong>Smart nudge:</strong> Thursday is heavy (2 HW + Physics unit test) — knock out one sheet on light Tuesday tonight!
-              </p>
-            </div>
 
-            {/* Tile 3: 3D Flip + Bus Ride Audio Preview */}
-            <div className="cp-grid-cell p-6 md:col-span-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--cp-copper-strong)' }}>
-                  <Headphones className="h-4 w-4" aria-hidden="true" /> Bus Ride Audio
-                </span>
-                <span className="text-[11px] font-semibold" style={{ color: 'var(--cp-muted)' }}>Tap to flip</span>
-              </div>
-              <div className="cp-flip-scene">
-                <button
-                  type="button"
-                  onClick={() => setDemoFlipped((f) => !f)}
-                  className="cp-flip-card w-full text-left"
-                  data-flipped={demoFlipped}
-                  aria-label="Flip sample flashcard"
-                >
-                  <div className="cp-flip-face">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--cp-copper-strong)' }}>
-                      Q → 3s pause → A
-                    </span>
-                    <p className="text-base font-bold leading-snug">
-                      If resistance stays constant and voltage doubles, what happens to electric current?
-                    </p>
-                    <span className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--cp-muted)' }}>
-                      <RotateCw className="h-3.5 w-3.5" aria-hidden="true" /> Flip answer
-                    </span>
-                  </div>
-                  <div className="cp-flip-face cp-flip-back">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--cp-copper-strong)' }}>
-                      Ohm&apos;s Law (V = I × R)
-                    </span>
-                    <p className="text-xl font-extrabold">Current doubles! (I ∝ V)</p>
-                    <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>Reads aloud in EN &amp; हिन्दी · ₹0 browser voice</span>
-                  </div>
-                </button>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#f7e6c4]/12 pt-4">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={onTryDemo} disabled={busyDemo} className={ctaGold}>
+                    Open Live Class <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                  <button type="button" onClick={onCreate} className={`${pill} inline-flex min-h-[42px] items-center px-4 text-xs font-bold uppercase tracking-wider`}>
+                    Create Your Class
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-3 text-[11px] text-[#f7e6c4]/60">
+                  <button type="button" onClick={onOpenPrivacy} className="hover:underline">Privacy</button>
+                  <button type="button" onClick={onOpenTerms} className="hover:underline">Terms</button>
+                  <button type="button" onClick={onOpenFeedback} className="hover:underline">Feedback</button>
+                </div>
               </div>
             </div>
-
-            {/* Tile 4: WhatsApp Digest Preview */}
-            <div className="cp-grid-cell flex flex-col justify-between gap-4 p-6 md:col-span-7">
-              <div>
-                <p className="mb-1 font-mono text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--cp-success)' }}>
-                  WhatsApp stays the mouth
-                </p>
-                <h3 className="text-lg font-extrabold">1-tap morning digest for parents &amp; class group</h3>
-                <pre
-                  className="mt-3 overflow-x-auto rounded-xl border p-4 font-mono text-xs leading-relaxed"
-                  style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface-alt)', color: 'var(--cp-ink)' }}
-                >
-                  {digestSample}
-                </pre>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  await navigator.clipboard?.writeText(digestSample);
-                  onToast('Sample digest copied — paste anywhere!');
-                }}
-                className="cp-btn cp-btn-secondary w-full text-xs sm:w-auto"
-              >
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Copy digest preview
-              </button>
-            </div>
           </div>
-        </section>
-
-        {/* WhatsApp Chaos vs ClassPulse Grid */}
-        <section className="mx-auto w-full max-w-6xl px-4 pb-12">
-          <div className="cp-grid-frame grid-cols-1 md:grid-cols-2">
-            <div className="cp-grid-cell space-y-3 p-6">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--cp-danger)' }}>
-                Without ClassPulse (WhatsApp Chaos)
-              </p>
-              <ul className="space-y-2.5 text-sm" style={{ color: 'var(--cp-muted)' }}>
-                {[
-                  '“Bhai kal kaunsi copy laani hai?” asked 14 times',
-                  'Absent 1 day = scrolling through 200 stickers & voice notes',
-                  '3 exams + 2 lab files ambush you Sunday night',
-                  'Wrong textbook packed after a morning substitution',
-                ].map((line) => (
-                  <li key={line} className="flex items-start gap-2.5">
-                    <X className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--cp-danger)' }} aria-hidden="true" />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="cp-grid-cell space-y-3 p-6" style={{ background: 'linear-gradient(180deg, rgba(245, 185, 66, 0.06) 0%, transparent 100%)' }}>
-              <p className="font-mono text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--cp-success)' }}>
-                With ClassPulse Grid OS
-              </p>
-              <ul className="space-y-2.5 text-sm">
-                {[
-                  'Smart Bag Packer builds tomorrow’s exact books & lab gear',
-                  '1-tap “I Was Absent” Catch-Up Packet pulls every missed item',
-                  '7-Day Crunch Meter warns before exams & homework collide',
-                  'Bus Ride Audio reads flashcards hands-free in EN & हिन्दी',
-                ].map((line) => (
-                  <li key={line} className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--cp-success)' }} aria-hidden="true" />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-
-        {/* 6-Tile Capabilities Grid */}
-        <section className="mx-auto w-full max-w-6xl px-4 pb-16">
-          <div className="mb-6">
-            <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Engineered for real Indian classrooms</h2>
-            <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>
-              Ultra-light PWA (&lt; 200 KB gzipped), instant on 2 GB RAM phones, ₹0 forever.
-            </p>
-          </div>
-          <div className="cp-grid-frame grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              { icon: Backpack, title: 'Smart School Bag Packer', body: 'Auto-reads tomorrow’s overrides, labs, PE & due homework so you never miss a book or uniform.' },
-              { icon: HeartHandshake, title: '“I Was Absent” Catch-Up', body: 'Pick missed dates → one calm packet of periods, new homework, board photos & pinned notices.' },
-              { icon: CalendarClock, title: '7-Day Crunch + Overrides', body: 'Spots heavy test clusters early and exports your timetable straight to Google Calendar (.ics).' },
-              { icon: Headphones, title: 'Bus Ride Audio Revision', body: 'Hands-free Q → 3s pause → A spoken flashcard loop in EN or हिन्दी with zero paid AI APIs.' },
-              { icon: Printer, title: 'Printable A4 QR Poster', body: 'Pin a crisp zero-dependency QR code on the classroom wall — new kids join in 2 taps.' },
-              { icon: ShieldCheck, title: 'Google, Email OTP & RLS', body: '21/21 RLS-locked tables, SVG upload ban, Google OAuth, live Brevo OTP & recovery codes.' },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <article key={item.title} className="cp-grid-cell p-6">
-                  <span
-                    className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl border"
-                    style={{ background: 'var(--cp-grad-soft)', borderColor: 'color-mix(in srgb, var(--cp-gold) 30%, transparent)' }}
-                  >
-                    <Icon className="h-5 w-5" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
-                  </span>
-                  <h3 className="text-base font-bold">{item.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed" style={{ color: 'var(--cp-muted)' }}>{item.body}</p>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="no-print border-t py-6 text-center text-xs" style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}>
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-5 gap-y-2 px-4">
-          <button type="button" onClick={onOpenPrivacy} className="hover:underline">Privacy</button>
-          <button type="button" onClick={onOpenTerms} className="hover:underline">Terms</button>
-          <button type="button" onClick={onOpenFeedback} className="hover:underline">Feedback</button>
-          <button type="button" onClick={onOpenChangelog} className="hover:underline">Changelog</button>
-          <span>© 2026 ClassPulse · MIT License</span>
         </div>
-      </footer>
+      </div>
+
+      {/* Exact Scroll Track Height: 18 * 0.22 * vh + vh = 496vh */}
+      <div id="top" className="relative z-10" style={{ height: '496vh' }} aria-hidden="true" />
     </div>
   );
 }
