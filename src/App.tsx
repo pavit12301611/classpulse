@@ -74,11 +74,13 @@ type Route =
   | { name: 'teacher'; classId: string }
   | { name: 'poster'; classId: string; code: string | null }
   | { name: 'privacy' }
-  | { name: 'terms' };
+  | { name: 'terms' }
+  | { name: 'not-found'; path: string };
 
 function parseRoute(): Route {
   const path = window.location.pathname;
   const params = new URLSearchParams(window.location.search);
+  if (path === '/' || path === '') return { name: 'landing' };
   if (path.startsWith('/join')) {
     const mode = params.get('mode') === 'create' ? 'create' : 'join';
     return { name: 'join', mode, code: params.get('code') ?? '' };
@@ -92,7 +94,7 @@ function parseRoute(): Route {
   if (tMatch) return { name: 'teacher', classId: tMatch[1]! };
   const pMatch = path.match(/^\/poster\/([^/]+)/);
   if (pMatch) return { name: 'poster', classId: pMatch[1]!, code: params.get('code') };
-  return { name: 'landing' };
+  return { name: 'not-found', path };
 }
 
 export function App() {
@@ -124,8 +126,8 @@ export function App() {
   const [showChangelog, setShowChangelog] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
 
-  // Preferences — default to Ambrel Obsidian ("dark") for v3 grid aesthetic
-  const [theme, setTheme] = useState<ThemeMode>(() => (safeGetLocal('cp_theme_v3') === 'light' ? 'light' : 'dark'));
+  // Preferences — default to calm daylight "Warm Study Desk" clay theme for students
+  const [theme, setTheme] = useState<ThemeMode>(() => (safeGetLocal('cp_theme_v5') === 'dark' ? 'dark' : 'light'));
   const [textScale, setTextScale] = useState<'100' | '112' | '125'>(() => {
     const v = safeGetLocal('cp_text_scale');
     return v === '112' || v === '125' ? v : '100';
@@ -151,7 +153,7 @@ export function App() {
   // Apply theme & text scale to root
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    safeSetLocal('cp_theme_v3', theme);
+    safeSetLocal('cp_theme_v5', theme);
   }, [theme]);
 
   useEffect(() => {
@@ -486,6 +488,29 @@ export function App() {
     return <TermsView onBack={() => navigate({ name: 'landing' }, '/')} />;
   }
 
+  if (route.name === 'not-found') {
+    return (
+      <main id="main-content" className="flex min-h-dvh items-center justify-center p-4">
+        <div className="cp-card-elevated max-w-md space-y-4 p-7 text-center" style={{ borderRadius: '32px 24px 32px 24px' }}>
+          <span className="cp-pill mx-auto">404 · Page not found</span>
+          <h1 className="text-2xl font-black tracking-tight">Oops! Wrong classroom door.</h1>
+          <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>
+            We couldn’t find <code className="rounded px-1.5 py-0.5 text-xs" style={{ background: 'var(--cp-surface-alt)' }}>{route.path}</code>. Let’s get you back to your desk!
+          </p>
+          <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+            <button type="button" onClick={() => navigate({ name: 'landing' }, '/')} className="cp-btn cp-btn-primary">
+              Go home
+            </button>
+            <button type="button" onClick={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')} className="cp-btn cp-btn-secondary">
+              Join a class
+            </button>
+          </div>
+        </div>
+        {toastEl}
+      </main>
+    );
+  }
+
   if (route.name === 'poster') {
     return (
       <PosterView
@@ -751,10 +776,10 @@ export function App() {
         ) : null}
       </main>
 
-      {/* Bottom Navigation Bar — max 5 thumb-zone slots */}
+      {/* Bottom Navigation Bar — soft clay dock */}
       <nav
-        className="no-print fixed bottom-0 left-0 right-0 z-30 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md"
-        style={{ background: 'var(--cp-surface-glass)', borderColor: 'var(--cp-border)' }}
+        className="no-print fixed bottom-0 left-0 right-0 z-30 rounded-t-[26px] border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md"
+        style={{ background: 'var(--cp-surface-glass)', borderColor: 'var(--cp-border)', boxShadow: '0 -8px 24px rgba(105,86,62,0.08)' }}
         aria-label="Class navigation"
       >
         <div className="mx-auto grid max-w-4xl grid-cols-5 gap-1">
@@ -766,10 +791,11 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className="flex min-h-[48px] flex-col items-center justify-center rounded-xl text-[11px] font-semibold transition"
+                className="flex min-h-[48px] flex-col items-center justify-center rounded-full text-[11px] font-bold transition"
                 style={{
                   color: active ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
                   background: active ? 'var(--cp-grad-soft)' : 'transparent',
+                  boxShadow: active ? 'var(--cp-shadow-inset)' : 'none',
                 }}
                 aria-current={active ? 'page' : undefined}
               >
@@ -781,10 +807,11 @@ export function App() {
           <button
             type="button"
             onClick={() => setShowMoreSheet(true)}
-            className="flex min-h-[48px] flex-col items-center justify-center rounded-xl text-[11px] font-semibold transition"
+            className="flex min-h-[48px] flex-col items-center justify-center rounded-full text-[11px] font-bold transition"
             style={{
               color: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
               background: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-grad-soft)' : 'transparent',
+              boxShadow: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-shadow-inset)' : 'none',
             }}
           >
             <LayoutGrid className="mb-0.5 h-5 w-5" aria-hidden="true" />

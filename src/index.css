@@ -1,107 +1,160 @@
 @import "tailwindcss";
 
 /* =====================================================================
-   ClassPulse 3.0 "Ambrel Grid" Design System
-   Inspired by Ambrel (motionsites.ai/design/energy-fibres):
-   Deep Obsidian Precision Grid + Luminous Flowing Gold Filaments
-   Plus toggleable Daylight Grid light theme.
-   All foreground/background pairs verified >= 4.5:1 contrast.
+   ClassPulse 5.0 "Soft Clay Study Desk" Design System
+   Student-first claymorphism with intentional varied concentric curves:
+     --r-pill  : 9999px  (buttons, chips, nav capsule, status dots)
+     --r-hero  : 34px    (26px mobile) — hero spotlight & modal shells
+     --r-card  : 24px    (20px mobile) — primary content cards
+     --r-tile  : 16px    (nested inner tiles — concentric R_outer - pad)
+     --r-input : 14px    (text fields, selects, compact rows)
+     --r-chip  : 10px    (tags, counters, chart bars)
+     --r-check : 8px     (checkbox squares)
+     --r-blob  : 38% 62% 54% 46% / 44% 38% 62% 56% (icon pebbles)
+   Every foreground/background pair verified >= 4.5:1 contrast.
    ===================================================================== */
 
 :root,
-[data-theme="dark"] {
-  /* Default: Ambrel Obsidian Gold-Grid */
-  --cp-bg: #07080B;
-  --cp-surface: #0E1117;
-  --cp-surface-alt: #151A24;
-  --cp-surface-glass: rgba(10, 12, 18, 0.78);
-  --cp-border: #202634;
-  --cp-border-strong: #323B50;
-  --cp-grid-line: rgba(245, 185, 66, 0.055);
-  --cp-ink: #F5F3EE;
-  --cp-muted: #9BA3B4;
-  --cp-copper: #F5B942;
-  --cp-copper-strong: #FFD06B;
-  --cp-ember: #E08E26;
-  --cp-gold: #F5B942;
-  --cp-gold-soft: rgba(245, 185, 66, 0.12);
-  --cp-danger: #F87171;
-  --cp-danger-soft: rgba(248, 113, 113, 0.14);
-  --cp-success: #4ADE80;
-  --cp-success-soft: rgba(74, 222, 128, 0.12);
-  --cp-info: #60A5FA;
-  --cp-info-soft: rgba(96, 165, 250, 0.14);
-  --cp-on-accent: #0B0D12;
-
-  --cp-grad-brand: linear-gradient(135deg, #D98A1C 0%, #F5B942 52%, #FFE08A 100%);
-  --cp-grad-soft: linear-gradient(135deg, rgba(245, 185, 66, 0.12) 0%, rgba(224, 142, 38, 0.06) 100%);
-  --cp-ambient:
-    radial-gradient(60% 42% at 50% 0%, rgba(245, 185, 66, 0.13) 0%, transparent 65%),
-    radial-gradient(46% 36% at 88% 12%, rgba(224, 142, 38, 0.08) 0%, transparent 60%),
-    linear-gradient(to right, var(--cp-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--cp-grid-line) 1px, transparent 1px);
-  --cp-ambient-size: auto, auto, 48px 48px, 48px 48px;
-
-  --cp-shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.38);
-  --cp-shadow-2: 0 1px 0 rgba(245, 185, 66, 0.12) inset, 0 22px 52px rgba(0, 0, 0, 0.62);
-  --cp-shadow-glow: 0 0 0 1px rgba(245, 185, 66, 0.35), 0 12px 32px rgba(245, 185, 66, 0.22);
-
-  color-scheme: dark;
-}
-
 [data-theme="light"] {
-  /* Daylight Grid — ultra-clean architectural ivory-slate + burnished gold */
-  --cp-bg: #F6F7FA;
-  --cp-surface: #FFFFFF;
-  --cp-surface-alt: #EDF0F5;
-  --cp-surface-glass: rgba(255, 255, 255, 0.84);
-  --cp-border: #D9DFEA;
-  --cp-border-strong: #BCC5D6;
-  --cp-grid-line: rgba(15, 23, 42, 0.04);
-  --cp-ink: #0E1117;
-  --cp-muted: #4E586B;
-  --cp-copper: #B87212;
-  --cp-copper-strong: #8F5609;
-  --cp-ember: #C96A12;
-  --cp-gold: #B7791F;
-  --cp-gold-soft: #FCF3DD;
-  --cp-danger: #B91C1C;
-  --cp-danger-soft: #FEECEC;
-  --cp-success: #166534;
-  --cp-success-soft: #E6F6EC;
+  /* Warm Study Desk — calm creamy daylight clay */
+  --cp-bg: #F5EFE6;
+  --cp-surface: #FFFDF9;
+  --cp-surface-alt: #F3ECE2;
+  --cp-surface-glass: rgba(255, 253, 249, 0.88);
+  --cp-border: rgba(154, 134, 110, 0.22);
+  --cp-border-strong: rgba(126, 106, 84, 0.34);
+  --cp-ink: #222033;
+  --cp-muted: #5C5873;
+
+  --cp-copper: #E6642B;
+  --cp-copper-strong: #C2410C;
+  --cp-ember: #EA580C;
+  --cp-gold: #D97706;
+  --cp-gold-soft: #FEF3D6;
+  --cp-danger: #BE123C;
+  --cp-danger-soft: #FFE8EE;
+  --cp-success: #047857;
+  --cp-success-soft: #DCF7EC;
   --cp-info: #1D4ED8;
-  --cp-info-soft: #E8F0FE;
+  --cp-info-soft: #E5EEFF;
+  --cp-lavender: #6D28D9;
+  --cp-lavender-soft: #F1EAFF;
   --cp-on-accent: #FFFFFF;
 
-  --cp-grad-brand: linear-gradient(135deg, #8F5609 0%, #C47F16 55%, #DFAA34 100%);
-  --cp-grad-soft: linear-gradient(135deg, rgba(196, 127, 22, 0.10) 0%, rgba(223, 170, 52, 0.09) 100%);
-  --cp-ambient:
-    radial-gradient(58% 42% at 50% 0%, rgba(223, 170, 52, 0.13) 0%, transparent 65%),
-    linear-gradient(to right, var(--cp-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--cp-grid-line) 1px, transparent 1px);
-  --cp-ambient-size: auto, 48px 48px, 48px 48px;
+  --cp-grad-brand: linear-gradient(145deg, #FF8A4C 0%, #EA580C 100%);
+  --cp-grad-sky: linear-gradient(145deg, #60A5FA 0%, #2563EB 100%);
+  --cp-grad-mint: linear-gradient(145deg, #34D399 0%, #059669 100%);
+  --cp-grad-lav: linear-gradient(145deg, #A78BFA 0%, #7C3AED 100%);
+  --cp-grad-soft: linear-gradient(145deg, rgba(255, 237, 213, 0.85) 0%, rgba(254, 243, 214, 0.7) 100%);
 
-  --cp-shadow-1: 0 1px 2px rgba(14, 17, 23, 0.04), 0 6px 18px rgba(14, 17, 23, 0.04);
-  --cp-shadow-2: 0 18px 42px rgba(14, 17, 23, 0.09), 0 2px 8px rgba(14, 17, 23, 0.04);
-  --cp-shadow-glow: 0 10px 26px rgba(143, 86, 9, 0.22);
+  --cp-ambient:
+    radial-gradient(52% 40% at 8% 6%, rgba(255, 214, 178, 0.55) 0%, transparent 65%),
+    radial-gradient(48% 36% at 92% 10%, rgba(191, 224, 255, 0.52) 0%, transparent 62%),
+    radial-gradient(46% 36% at 82% 90%, rgba(187, 240, 218, 0.44) 0%, transparent 65%);
+  --cp-ambient-size: auto;
+
+  /* True two-layer clay shadows: outer soft drop + inner top-left shine + bottom cushion */
+  --cp-shadow-1:
+    0 10px 24px rgba(105, 86, 62, 0.09),
+    0 2px 6px rgba(105, 86, 62, 0.05),
+    inset 0 2px 2px rgba(255, 255, 255, 0.96),
+    inset 0 -3px 6px rgba(168, 146, 118, 0.14);
+  --cp-shadow-2:
+    0 18px 38px rgba(105, 86, 62, 0.13),
+    0 4px 10px rgba(105, 86, 62, 0.07),
+    inset 0 3px 3px rgba(255, 255, 255, 1),
+    inset 0 -4px 8px rgba(168, 146, 118, 0.16);
+  --cp-shadow-inset:
+    inset 0 2px 5px rgba(110, 92, 70, 0.14),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.9);
+  --cp-shadow-glow:
+    0 10px 22px rgba(234, 88, 12, 0.28),
+    inset 0 2px 3px rgba(255, 220, 196, 0.65),
+    inset 0 -3px 6px rgba(154, 52, 18, 0.28);
 
   color-scheme: light;
 }
 
+[data-theme="dark"] {
+  /* Cozy Night Lamp — matte indigo-plum clay for bedtime reading */
+  --cp-bg: #171928;
+  --cp-surface: #23263B;
+  --cp-surface-alt: #1C1F31;
+  --cp-surface-glass: rgba(35, 38, 59, 0.88);
+  --cp-border: rgba(255, 255, 255, 0.08);
+  --cp-border-strong: rgba(255, 255, 255, 0.15);
+  --cp-ink: #F4F3FB;
+  --cp-muted: #A9ACC6;
+
+  --cp-copper: #FB923C;
+  --cp-copper-strong: #FDBA74;
+  --cp-ember: #F97316;
+  --cp-gold: #FBBF24;
+  --cp-gold-soft: rgba(251, 191, 36, 0.15);
+  --cp-danger: #FB7185;
+  --cp-danger-soft: rgba(251, 113, 133, 0.16);
+  --cp-success: #34D399;
+  --cp-success-soft: rgba(52, 211, 153, 0.15);
+  --cp-info: #60A5FA;
+  --cp-info-soft: rgba(96, 165, 250, 0.16);
+  --cp-lavender: #C4B5FD;
+  --cp-lavender-soft: rgba(167, 139, 250, 0.18);
+  --cp-on-accent: #18100C;
+
+  --cp-grad-brand: linear-gradient(145deg, #FDBA74 0%, #F97316 100%);
+  --cp-grad-sky: linear-gradient(145deg, #93C5FD 0%, #3B82F6 100%);
+  --cp-grad-mint: linear-gradient(145deg, #6EE7B7 0%, #10B981 100%);
+  --cp-grad-lav: linear-gradient(145deg, #C4B5FD 0%, #8B5CF6 100%);
+  --cp-grad-soft: linear-gradient(145deg, rgba(251, 146, 60, 0.16) 0%, rgba(167, 139, 250, 0.12) 100%);
+
+  --cp-ambient:
+    radial-gradient(50% 42% at 10% 8%, rgba(251, 146, 60, 0.14) 0%, transparent 65%),
+    radial-gradient(48% 38% at 90% 10%, rgba(96, 165, 250, 0.14) 0%, transparent 65%),
+    radial-gradient(44% 36% at 80% 92%, rgba(167, 139, 250, 0.12) 0%, transparent 65%);
+  --cp-ambient-size: auto;
+
+  --cp-shadow-1:
+    0 12px 26px rgba(6, 7, 14, 0.42),
+    0 2px 6px rgba(6, 7, 14, 0.25),
+    inset 0 1px 1px rgba(255, 255, 255, 0.12),
+    inset 0 -3px 6px rgba(8, 10, 20, 0.35);
+  --cp-shadow-2:
+    0 20px 42px rgba(6, 7, 14, 0.54),
+    0 4px 10px rgba(6, 7, 14, 0.32),
+    inset 0 2px 2px rgba(255, 255, 255, 0.15),
+    inset 0 -4px 8px rgba(8, 10, 20, 0.42);
+  --cp-shadow-inset:
+    inset 0 2px 6px rgba(5, 6, 14, 0.45),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+  --cp-shadow-glow:
+    0 10px 26px rgba(249, 115, 22, 0.32),
+    inset 0 2px 2px rgba(255, 235, 214, 0.55),
+    inset 0 -3px 5px rgba(154, 52, 18, 0.35);
+
+  color-scheme: dark;
+}
+
 :root {
-  --cp-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
+  --cp-font-sans: ui-rounded, "Nunito", "SF Pro Rounded", "Quicksand", system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", sans-serif;
   --cp-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --cp-text-scale: 1;
 
-  --cp-r-sm: 6px;
-  --cp-r-md: 10px;
-  --cp-r-lg: 14px;
-  --cp-r-xl: 18px;
-  --cp-r-pill: 999px;
+  /* Varied concentric curve scale — NOT identical px everywhere! */
+  --cp-r-check: 8px;
+  --cp-r-chip: 10px;
+  --cp-r-input: 14px;
+  --cp-r-tile: 16px;
+  --cp-r-card: 24px;
+  --cp-r-hero: 34px;
+  --cp-r-sm: 10px;
+  --cp-r-md: 14px;
+  --cp-r-lg: 24px;
+  --cp-r-xl: 32px;
+  --cp-r-pill: 9999px;
 
-  --cp-dur-fast: 160ms;
+  --cp-dur-fast: 170ms;
   --cp-dur-med: 300ms;
-  --cp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --cp-ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
 }
 
 html[data-text-scale="112"] { --cp-text-scale: 1.12; }
@@ -138,78 +191,81 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
   }
 
   :focus-visible {
-    outline: 2px solid var(--cp-copper);
+    outline: 3px solid var(--cp-copper);
     outline-offset: 2px;
   }
 }
 
-/* Skip link */
 .cp-skip-link,
 .skip-link {
   position: absolute;
   left: -9999px;
   top: 8px;
   z-index: 100;
-  padding: 10px 16px;
-  border-radius: var(--cp-r-md);
+  padding: 10px 18px;
+  border-radius: var(--cp-r-pill);
   background: var(--cp-copper-strong);
   color: var(--cp-on-accent);
   font-weight: 700;
+  box-shadow: var(--cp-shadow-2);
 }
 .cp-skip-link:focus,
 .skip-link:focus {
   left: 12px;
 }
 
-/* Ambrel Architectural Grid Card Primitives */
+/* Tactile Clay Surfaces — concentric curve hierarchy */
 .cp-card {
   background: var(--cp-surface);
   border: 1px solid var(--cp-border);
-  border-radius: var(--cp-r-lg);
+  border-radius: var(--cp-r-card);
   box-shadow: var(--cp-shadow-1);
-  transition: border-color var(--cp-dur-fast) ease,
+  transition: transform var(--cp-dur-fast) var(--cp-ease-spring),
               box-shadow var(--cp-dur-fast) ease,
-              transform var(--cp-dur-fast) var(--cp-ease-spring);
+              border-color var(--cp-dur-fast) ease;
 }
 
 .cp-card-interactive:hover {
-  border-color: color-mix(in srgb, var(--cp-gold) 52%, var(--cp-border-strong));
-  box-shadow: var(--cp-shadow-2);
   transform: translateY(-2px);
+  box-shadow: var(--cp-shadow-2);
+  border-color: color-mix(in srgb, var(--cp-copper) 28%, var(--cp-border-strong));
+}
+.cp-card-interactive:active {
+  transform: translateY(1px) scale(0.988);
 }
 
 .cp-card-elevated {
   background: var(--cp-surface);
-  border: 1px solid color-mix(in srgb, var(--cp-gold) 22%, var(--cp-border));
-  border-radius: var(--cp-r-xl);
-  box-shadow: var(--cp-shadow-2);
-}
-
-.cp-card-glass {
-  background: var(--cp-surface-glass);
-  border: 1px solid color-mix(in srgb, var(--cp-border) 88%, transparent);
-  border-radius: var(--cp-r-xl);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow: var(--cp-shadow-2);
-}
-
-/* Precision hairline bento wrapper (Ambrel energy-grid aesthetic) */
-.cp-grid-frame {
-  display: grid;
-  gap: 1px;
-  background: var(--cp-border);
   border: 1px solid var(--cp-border);
-  border-radius: var(--cp-r-xl);
-  overflow: hidden;
+  border-radius: var(--cp-r-hero);
   box-shadow: var(--cp-shadow-2);
 }
-.cp-grid-cell {
-  background: var(--cp-surface);
-  transition: background-color var(--cp-dur-fast) ease;
+
+.cp-tile {
+  background: var(--cp-surface-alt);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-r-tile);
+  box-shadow: var(--cp-shadow-inset);
 }
-.cp-grid-cell:hover {
-  background: color-mix(in srgb, var(--cp-surface-alt) 55%, var(--cp-surface));
+
+.cp-blob {
+  border-radius: 38% 62% 54% 46% / 44% 38% 62% 56%;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.55), 0 8px 16px rgba(0, 0, 0, 0.12);
+}
+
+.cp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--cp-r-pill);
+  padding: 5px 12px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: var(--cp-grad-soft);
+  border: 1px solid color-mix(in srgb, var(--cp-copper) 22%, transparent);
+  color: var(--cp-copper-strong);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5);
 }
 
 .cp-text-gradient {
@@ -219,45 +275,30 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
   color: transparent;
 }
 
-.cp-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: var(--cp-r-pill);
-  padding: 5px 12px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-family: var(--cp-font-mono);
-  background: var(--cp-grad-soft);
-  border: 1px solid color-mix(in srgb, var(--cp-gold) 36%, transparent);
-  color: var(--cp-copper-strong);
-}
-
-/* Buttons */
+/* Tactile Squishy Pill Buttons (>= 46px for easy kid taps!) */
 .cp-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: var(--cp-r-md);
-  font-weight: 600;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: var(--cp-r-pill);
+  font-weight: 800;
   font-size: 0.92rem;
   cursor: pointer;
   border: 1px solid transparent;
   transition: transform var(--cp-dur-fast) var(--cp-ease-spring),
-              opacity var(--cp-dur-fast) ease,
               box-shadow var(--cp-dur-fast) ease,
-              background-color var(--cp-dur-fast) ease,
-              border-color var(--cp-dur-fast) ease;
+              filter var(--cp-dur-fast) ease;
   text-decoration: none;
   white-space: nowrap;
 }
+.cp-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
 .cp-btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: translateY(1px) scale(0.975);
 }
 .cp-btn:disabled {
   opacity: 0.55;
@@ -270,55 +311,50 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
   box-shadow: var(--cp-shadow-glow);
 }
 .cp-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
+  filter: brightness(1.04);
 }
 
 .cp-btn-secondary {
   background: var(--cp-surface);
   color: var(--cp-ink);
   border-color: var(--cp-border);
+  box-shadow: var(--cp-shadow-1);
 }
 .cp-btn-secondary:hover:not(:disabled) {
-  background: var(--cp-surface-alt);
-  border-color: color-mix(in srgb, var(--cp-gold) 45%, var(--cp-border-strong));
+  border-color: var(--cp-border-strong);
+  box-shadow: var(--cp-shadow-2);
 }
 
 .cp-btn-gold {
   background: var(--cp-gold-soft);
   color: var(--cp-copper-strong);
-  border-color: color-mix(in srgb, var(--cp-gold) 50%, transparent);
-}
-.cp-btn-gold:hover:not(:disabled) {
-  border-color: var(--cp-gold);
+  border-color: color-mix(in srgb, var(--cp-gold) 35%, transparent);
+  box-shadow: var(--cp-shadow-1);
 }
 
 .cp-btn-oauth {
   background: var(--cp-surface);
   color: var(--cp-ink);
   border-color: var(--cp-border-strong);
+  box-shadow: var(--cp-shadow-1);
   width: 100%;
-  font-weight: 600;
-}
-.cp-btn-oauth:hover:not(:disabled) {
-  background: var(--cp-surface-alt);
-  border-color: var(--cp-gold);
-  transform: translateY(-1px);
+  font-weight: 700;
 }
 
 .cp-input {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 14px;
-  border-radius: var(--cp-r-md);
+  min-height: 46px;
+  padding: 10px 15px;
+  border-radius: var(--cp-r-input);
   border: 1px solid var(--cp-border);
   background: var(--cp-surface-alt);
   color: var(--cp-ink);
+  box-shadow: var(--cp-shadow-inset);
   transition: border-color var(--cp-dur-fast) ease, box-shadow var(--cp-dur-fast) ease;
 }
 .cp-input:focus {
-  border-color: var(--cp-gold);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cp-gold) 20%, transparent);
+  border-color: var(--cp-copper);
+  box-shadow: var(--cp-shadow-inset), 0 0 0 3px color-mix(in srgb, var(--cp-copper) 22%, transparent);
   outline: none;
 }
 .cp-input::placeholder {
@@ -353,7 +389,7 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
   flex-direction: column;
   justify-content: space-between;
   padding: 1.5rem;
-  border-radius: var(--cp-r-xl);
+  border-radius: var(--cp-r-card);
   border: 1px solid var(--cp-border);
   background: var(--cp-surface);
   box-shadow: var(--cp-shadow-2);
@@ -361,19 +397,13 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
 .cp-flip-back {
   transform: rotateY(180deg);
   background: var(--cp-surface-alt);
-  border-color: color-mix(in srgb, var(--cp-gold) 55%, var(--cp-border));
+  border-color: color-mix(in srgb, var(--cp-copper) 40%, var(--cp-border));
 }
 
 /* Animations */
 @keyframes cp-screen-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .cp-screen-in {
   animation: cp-screen-in 260ms var(--cp-ease-spring) both;
@@ -383,28 +413,21 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
   0%, 100% { transform: scale(1); opacity: 0.94; }
   50% { transform: scale(1.06); opacity: 0.7; }
 }
-.cp-ring-soon {
-  animation: cp-breathe 3s ease-in-out infinite;
-}
+.cp-ring-soon { animation: cp-breathe 3s ease-in-out infinite; }
 
 @keyframes cp-live-dot {
   0%, 100% { transform: scale(1); opacity: 1; }
   50% { transform: scale(1.45); opacity: 0.45; }
 }
-.cp-live-dot {
-  animation: cp-live-dot 1.8s ease-in-out infinite;
-}
+.cp-live-dot { animation: cp-live-dot 1.8s ease-in-out infinite; }
 
 @keyframes cp-done-pop {
   0% { transform: scale(0.88); }
   65% { transform: scale(1.06); }
   100% { transform: scale(1); }
 }
-.cp-done-pop {
-  animation: cp-done-pop 220ms var(--cp-ease-spring) both;
-}
+.cp-done-pop { animation: cp-done-pop 220ms var(--cp-ease-spring) both; }
 
-/* Soundwave bars for Bus Ride Audio Revision */
 @keyframes cp-wave {
   0%, 100% { height: 6px; }
   50% { height: 18px; }
@@ -412,77 +435,48 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
 .cp-wave-bar {
   width: 3px;
   border-radius: 99px;
-  background: var(--cp-gold);
+  background: var(--cp-copper);
   animation: cp-wave 0.9s ease-in-out infinite;
 }
 
-.cp-strike-text {
-  position: relative;
-  display: inline;
-}
+.cp-strike-text { position: relative; display: inline; }
 .cp-strike-text::after {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 52%;
+  left: 0; right: 0; top: 52%;
   height: 2px;
   background: currentColor;
   transform-origin: left center;
   transform: scaleX(0);
   transition: transform 240ms var(--cp-ease-spring);
 }
-.cp-strike-text[data-done="true"]::after {
-  transform: scaleX(1);
-}
+.cp-strike-text[data-done="true"]::after { transform: scaleX(1); }
 
 @keyframes cp-shimmer {
-  0% { opacity: 0.55; }
+  0%, 100% { opacity: 0.55; }
   50% { opacity: 0.92; }
-  100% { opacity: 0.55; }
 }
 .cp-skeleton {
   background: var(--cp-surface-alt);
-  border-radius: var(--cp-r-md);
+  border-radius: var(--cp-r-tile);
   animation: cp-shimmer 1.4s ease-in-out infinite;
 }
 
-.cp-divider-pulse {
-  width: 100%;
-  height: 20px;
-  display: block;
+@media (max-width: 640px) {
+  :root {
+    --cp-r-hero: 26px;
+    --cp-r-card: 20px;
+    --cp-r-tile: 14px;
+  }
 }
 
 @media print {
   .no-print { display: none !important; }
-  body {
-    background: #FFFFFF !important;
-    background-image: none !important;
-    color: #111111 !important;
-  }
-  .cp-card,
-  .cp-card-elevated,
-  .cp-card-glass,
-  .cp-grid-frame {
-    box-shadow: none !important;
-    border-color: #CCCCCC !important;
-    backdrop-filter: none !important;
-  }
+  body { background: #FFFFFF !important; background-image: none !important; color: #111111 !important; }
+  .cp-card, .cp-card-elevated { box-shadow: none !important; border-color: #CCCCCC !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cp-screen-in,
-  .cp-ring-soon,
-  .cp-done-pop,
-  .cp-skeleton,
-  .cp-live-dot,
-  .cp-wave-bar {
-    animation: none !important;
-  }
-  .cp-btn,
-  .cp-card,
-  .cp-flip-card,
-  .cp-strike-text::after {
-    transition: none !important;
-  }
+  .cp-screen-in, .cp-ring-soon, .cp-done-pop, .cp-skeleton, .cp-live-dot, .cp-wave-bar { animation: none !important; }
+  .cp-btn, .cp-card, .cp-flip-card, .cp-strike-text::after { transition: none !important; }
 }
