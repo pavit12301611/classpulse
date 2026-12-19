@@ -19,8 +19,10 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          supabase: ['@supabase/supabase-js'],
+        // Function form prevents empty supabase chunk warnings when env vars are unset
+        manualChunks(id) {
+          if (id.includes('node_modules/@supabase/')) return 'supabase';
+          if (id.includes('node_modules/lucide-react/')) return 'icons';
         },
       },
     },

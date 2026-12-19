@@ -159,19 +159,27 @@ export function ChangelogSheet({ open, onClose }: { open: boolean; onClose: () =
     <ModalSheet open={open} title="What's new" onClose={onClose}>
       <ul className="space-y-3 text-sm">
         <li className="border-b pb-3" style={{ borderColor: 'var(--cp-border)' }}>
-          <strong className="block">Dec 19, 2026 — Core MVP launch build</strong>
+          <strong className="block">ClassPulse 5.0 — Soft Clay Study Desk</strong>
           <span style={{ color: 'var(--cp-muted)' }}>
-            Supabase ap-south-1 schema (21 RLS tables), recovery-code migration prototype verified (Gate a),
-            two-user RLS harness verified (Gate b, caught & fixed code column leak), Paper Pulse UI,
-            live timetable + overrides, deadline radar, notices with Read Aloud, notes with Enhance filter,
-            Board (exam/opportunity/community), Quiz Lab, WhatsApp digest, .ics calendar export, printable poster & Teacher quick view.
+            Student-first claymorphic redesign with concentric varied curves, WAI-ARIA modal focus trapping,
+            dedicated 404 screen for unknown routes, Vitest upgraded to 5.1.2 (0 npm audit findings),
+            and hardened Supabase helper RPC grants (25/25 RLS tables, direct SELECT revoked on class_doubts).
+          </span>
+        </li>
+        <li className="border-b pb-3" style={{ borderColor: 'var(--cp-border)' }}>
+          <strong className="block">Live class tools</strong>
+          <span style={{ color: 'var(--cp-muted)' }}>
+            Live timetable + overrides, Bag Packer, I Was Absent catch-up, 7-day crunch meter,
+            Group Task Board, Class Doubt Box (anonymous to peers; teacher-moderated, report flag &amp; client filter),
+            notes/notices, flashcards + bus audio, solo Focus Timer, WhatsApp digest &amp; .ics export.
           </span>
         </li>
         <li>
-          <strong className="block">Gated features held back honestly</strong>
+          <strong className="block">Still gated / pending sign-off</strong>
           <span style={{ color: 'var(--cp-muted)' }}>
-            Live encrypted backup drill (G4), offline write queue (G3), ClassBrain AI doubt bot (G6),
-            Focus Together (G7), and Anonymous Doubt Box (G8) stay disabled until their gates pass.
+            Offline write queue (G3), live encrypted backup restore drill (G4), ClassBrain AI bot (G6),
+            multi-user Focus Together rooms (G7), and formal multi-user abuse-spam testing for the Doubt Box (G8).
+            Playwright browser E2E checks remain pending in CI.
           </span>
         </li>
       </ul>

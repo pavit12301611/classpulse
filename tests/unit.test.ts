@@ -8,7 +8,6 @@ import {
   sanitizeExternalUrl,
 } from '../src/lib/code';
 import { detectMimeFromMagicBytes } from '../src/lib/compress';
-import { createMonoTrack, scrambleText, scrollToTau, smoothFollow } from '../src/lib/fibresMath';
 import { buildTimetableIcs } from '../src/lib/ics';
 import { buildMcqsFromCards, extractCardsFromNoteText } from '../src/lib/noteToCards';
 import { checkTextSafety } from '../src/lib/safety';
@@ -290,38 +289,7 @@ describe('file magic bytes, ICS export & QR encoder', () => {
   });
 });
 
-describe('ClassPulse 4.0 WebGL2 fibresMath & safety filter', () => {
-  it('maps scroll units s (0..18) piecewise linearly to story time tau (3.2..22.6)', () => {
-    expect(scrollToTau(0)).toBeCloseTo(3.2, 5);
-    expect(scrollToTau(2.5)).toBeCloseTo(5.7, 5);
-    expect(scrollToTau(3.0)).toBeCloseTo(7.0, 5);
-    expect(scrollToTau(10.5)).toBeCloseTo(14.5, 5);
-    expect(scrollToTau(11.1)).toBeCloseTo(15.7, 5);
-    expect(scrollToTau(18.0)).toBeCloseTo(22.6, 5);
-    expect(scrollToTau(-4)).toBeCloseTo(3.2, 5);
-    expect(scrollToTau(99)).toBeCloseTo(22.6, 5);
-  });
-
-  it('guarantees monotone interpolation with zero overshoot and smooth follow', () => {
-    const tr = createMonoTrack([
-      [0, 0],
-      [1, 1],
-      [2, 1],
-      [3, 0],
-    ]);
-    for (let t = 0; t <= 3; t += 0.1) {
-      const v = tr.sample(t);
-      expect(v).toBeGreaterThanOrEqual(0);
-      expect(v).toBeLessThanOrEqual(1);
-    }
-    expect(smoothFollow(0, 10, 150, 150)).toBeCloseTo(10 * (1 - Math.exp(-1)), 4);
-    const s0 = scrambleText('ClassPulse', 0, 0.028);
-    expect((s0.resolved + s0.scrambled).length).toBe('ClassPulse'.length);
-    const s1 = scrambleText('ClassPulse', 1.0, 0.028);
-    expect(s1.resolved).toBe('ClassPulse');
-    expect(s1.scrambled).toBe('');
-  });
-
+describe('ClassPulse safety filter', () => {
   it('blocks abusive terms while allowing respectful school questions', () => {
     expect(checkTextSafety('Why is resistance smaller in parallel circuits?').safe).toBe(true);
     expect(checkTextSafety('You are such an idiot').safe).toBe(false);
