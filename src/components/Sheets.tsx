@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -8,11 +9,13 @@ export function ModalSheet({
   open,
   title,
   onClose,
+  maxWidthClass = 'max-w-lg',
   children,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
+  maxWidthClass?: string;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -22,12 +25,10 @@ export function ModalSheet({
   useEffect(() => {
     if (!open) return;
 
-    // Remember element that opened the modal so focus returns on close
     triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Focus first focusable element inside the dialog
     const frame = window.requestAnimationFrame(() => {
       const root = dialogRef.current;
       if (!root) return;
@@ -72,12 +73,18 @@ export function ModalSheet({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  // Portal directly to document.body so parent CSS transforms (e.g. .cp-screen-in on tabs)
+  // never break position: fixed and popups ALWAYS sit dead-center in the viewport.
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
-      style={{ background: 'rgba(23, 25, 40, 0.52)', backdropFilter: 'blur(6px)' }}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6"
+      style={{
+        background: 'rgba(20, 22, 36, 0.50)',
+        backdropFilter: 'blur(8px)',
+        WebkitBackdropFilter: 'blur(8px)',
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -88,21 +95,23 @@ export function ModalSheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="cp-card-elevated cp-screen-in max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-b-none p-5 outline-none sm:rounded-b-[34px] sm:p-6"
+        className={`cp-card-elevated cp-modal-pop my-auto max-h-[85dvh] w-full ${maxWidthClass} overflow-y-auto p-5 outline-none sm:p-6`}
+        style={{ borderRadius: '30px' }}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-lg font-extrabold tracking-tight">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="cp-btn cp-btn-secondary h-11 min-h-0 w-11 shrink-0 p-0"
+            className="cp-btn cp-btn-secondary h-10 min-h-0 w-10 shrink-0 rounded-full p-0"
             aria-label="Close dialog"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

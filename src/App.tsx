@@ -12,10 +12,11 @@ import {
   Search,
   Send,
   Settings,
+  Sparkles,
   Sun,
   Timer,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
 import { AbsentCatchUpModal } from './components/class/AbsentCatchUpModal';
 import { BagPackerTab } from './components/class/BagPackerTab';
@@ -65,6 +66,8 @@ import { JoinCreateView } from './views/JoinView';
 import { LandingView } from './views/LandingView';
 import { ChangelogSheet, FeedbackSheet, PrivacyView, TermsView } from './views/StaticPages';
 import { PosterView, TeacherQuickView } from './views/TeacherPosterViews';
+
+const ClassBrainModal = lazy(() => import('./components/class/ClassBrainModal'));
 
 type Route =
   | { name: 'landing' }
@@ -122,6 +125,7 @@ export function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showAbsent, setShowAbsent] = useState(false);
+  const [showAi, setShowAi] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
@@ -676,6 +680,19 @@ export function App() {
             {snapshot && (
               <button
                 type="button"
+                onClick={() => setShowAi(true)}
+                className="inline-flex h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-bold"
+                style={{ borderColor: 'var(--cp-border-strong)', background: 'var(--cp-grad-soft)', color: 'var(--cp-copper-strong)' }}
+                aria-label="Open ClassBrain AI helper"
+                title="ClassBrain AI (optional)"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">AI</span>
+              </button>
+            )}
+            {snapshot && (
+              <button
+                type="button"
                 onClick={() => setShowSearch(true)}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full border"
                 style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface)' }}
@@ -986,6 +1003,22 @@ export function App() {
           clock={clock}
           onToast={showToast}
         />
+      )}
+
+      {snapshot && showAi && (
+        <Suspense fallback={null}>
+          <ClassBrainModal
+            open={showAi}
+            onClose={() => setShowAi(false)}
+            snapshot={snapshot}
+            clock={clock}
+            userId={userId}
+            canEdit={canEdit}
+            readOnly={readOnly}
+            onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+            onToast={showToast}
+          />
+        </Suspense>
       )}
 
       {snapshot && (
