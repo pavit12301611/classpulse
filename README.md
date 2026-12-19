@@ -1,41 +1,51 @@
 # ClassPulse
 
-> **One shared brain for every classroom.**  
-> A Cosmo Hacks 2026 entry (**Middle/High School division**, India) — built inside the official window (Dec 19, 2026 10:00 AM CST → Jan 18, 2027 4:00 PM CST).
+> **One class, one shared brain. WhatsApp stays the mouth.**
 
-## Current Status
-**Phase 0 — Architecture Validation** (no application feature code yet).  
-See [`PROGRESS.md`](./PROGRESS.md) for live progress and [`docs/MISSION.md`](./docs/MISSION.md) for the master specification.
+Built for **Cosmo Hacks 2026** (**Middle/High School** division) by Pavit Singh.
+Free, open-source (MIT), ad-free classroom coordination for `10-B`-style Indian school classrooms — zero sign-in wall, adjusted timetable with live IST overrides, ranked deadline radar, notices with Read Aloud, compressed blackboard notes, exams/opportunities/community board, private self-check quizzes, one-tap WhatsApp digest, `.ics` calendar export, Teacher Quick View, and printable A4 QR poster.
 
-## Phase 0 Validation Summary
-| Check | Status | Notes |
-|---|---|---|
-| Build window verified | ✅ Open | Verified `Sat Dec 19, 2026 21:47 IST` (`10:17 AM CST`) against Devpost (`30 more days to deadline`) |
-| Supabase `classpulse-prod` | ✅ Created | Region `ap-south-1` (Mumbai), free tier, new `sb_publishable_`/`sb_secret_` API key scheme |
-| Migrations `0001`–`0005` | ✅ Applied | 21 core tables (no gated tables), 100% RLS, Realtime on 4 tables, `notes` Storage bucket (5 MB, SVG banned) |
-| Gate (a): Recovery migration | ✅ Passed | `supabase/tests/gate_a_recovery_test.sql` — 19/19 `auth.users` FKs covered, collision/role-transfer/merge/single-use/throttle verified |
-| Gate (b): Two-user RLS harness | ✅ Passed | `supabase/tests/gate_b_rls_test.sql` — caught & fixed `classes.code` table-level SELECT leak (`0005`); all role rules verified |
-| Gate (c) / G4: Encrypted backup drill | ⏳ Pending | **Backup pipeline in progress.** `backup_reader` role + RLS SELECT policies verified; `scripts/backup.sh`, `scripts/restore-drill.sh`, `RESTORE.md`, and `.github/workflows/backup.yml` committed. Live `pg_dump → age → restore` drill pending owner execution. |
-| Auth Config Checklist | ⏳ Owner action | Enable Anonymous Sign-ins, Manual Identity Linking, 6-digit OTP, and OTP email templates in Supabase Dashboard |
+## Honest Build Status
 
-## Architecture & Docs
-All specifications live under [`docs/`](./docs/) (`docs/MISSION.md` is the verbatim master):
-- [`docs/MISSION.md`](./docs/MISSION.md) — Master brief
-- [`docs/SECURITY.md`](./docs/SECURITY.md) — Key naming, RLS + role matrix, RPC hardening, backup credentials
-- [`docs/AUTH-RECOVERY.md`](./docs/AUTH-RECOVERY.md) — Anonymous-first auth, OTP flows, recovery-code migration
-- [`docs/OPERATIONS.md`](./docs/OPERATIONS.md) — `/api/healthz`, keep-alive, backups, server-side admin jobs
-- [`docs/QA.md`](./docs/QA.md) — CI gates, RLS suite, feature gates G1–G8, device lab
-- [`docs/DESIGN.md`](./docs/DESIGN.md) — "Paper Pulse" design system & Canvas 2D hero
-- [`docs/PRODUCT-SCOPE.md`](./docs/PRODUCT-SCOPE.md) — Product scope & equality principles
-- [`docs/BUILD-PLAN.md`](./docs/BUILD-PLAN.md) — Phases, milestones, submission checklist
-- [`docs/DECISIONS-LOG.md`](./docs/DECISIONS-LOG.md) — Rationale behind every hard rule
-- [`RESTORE.md`](./RESTORE.md) — Backup & restore drill runbook (v1 database-only; media gap documented)
+- **Backend:** Supabase `ap-south-1` (`classpulse-prod`), Postgres 17, 5 applied migrations, **21/21 tables with RLS**, non-SVG 5 MB private `notes` bucket, `10-DEMO` showcase seeded live.
+- **Security Gates:**
+  - **Gate (a) Recovery-code migration:** `PASS` (`GATE_A_PASS`, 19/19 `auth.users` FKs covered)
+  - **Gate (b) Two-user RLS + column leak check:** `PASS` (`GATE_B_PASS` — caught & fixed `classes.code` table-level SELECT leak via migration `0005`)
+  - **Gate (c) / G4 Encrypted backup restore drill:** `IN PROGRESS` (scripts & workflow ready; awaiting owner `backup_reader` password + `age` keypair)
+- **Frontend:** React 19 + Vite 6 + TypeScript (strict) + Tailwind CSS v4 + Canvas 2D **Paper Pulse** hero + zero-dependency QR encoder + IndexedDB offline cache + EN/HI + Paper/Ink themes.
+- **Verification:** `tsc --noEmit` (0 errors) · Vitest `12/12` passed · **173.8 KB gzipped JS** (under `< 200 KB` budget) · zero `innerHTML`/`dangerouslySetInnerHTML`.
+- **AI & Gated Features:** AI quiz generation (G6), offline write queue (G3), Focus Together (G7), and Anonymous Doubt Box (G8) remain honestly **disabled** until their gates pass. Manual quizzes work right now with zero paid APIs.
 
-## Cost & Free-Tier Honesty (₹0-MVP)
-No paid tier is required for anything shipped or demoed. All components run on free tiers (Vercel Hobby, Supabase Free, GitHub Actions on public repo). If any free-tier limit changes, the fallback is self-hosting. No ads, no premium tier, no SMS OTP.
+See [`PROGRESS.md`](./PROGRESS.md) for the full G1–G8 matrix and owner Dashboard checklist.
 
-## Known Limitation — Backup Media Gap (v1)
-Database backups (`scripts/backup.sh`) dump the Postgres `public` schema via `backup_reader` and encrypt with `age`. They do **not** include Supabase Storage files (uploaded images/PDFs in the `notes` bucket), which must be re-uploaded after a restore.
+## Quick Start
+
+```bash
+npm install
+cp .env.example .env   # add VITE_SUPABASE_URL & VITE_SUPABASE_PUBLISHABLE_KEY
+npm run dev
+```
+
+## Checks & Tests
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+## Documentation
+
+- [`PROGRESS.md`](./PROGRESS.md) — Gate honesty log & pending Dashboard toggles
+- [`RESTORE.md`](./RESTORE.md) — Encrypted nightly backup & restore runbook (database-only in v1)
+- [`SELF-HOSTING.md`](./SELF-HOSTING.md) — Free-tier Supabase + Vercel deployment guide
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
+- [`docs/`](./docs) — Complete architecture, security, design, QA, and scope specs
+
+## AI Disclosure (Cosmo Hacks 2026)
+
+ClassPulse was built inside the official build window (Dec 19, 2026 – Jan 18, 2027) with AI coding assistance for scaffolding, SQL/TypeScript drafting, RLS test harnesses, and documentation. All architectural decisions, security reviews (including catching the `classes.code` privilege leak and enforcing the Golden Rule for session recovery), and live verification are reviewed and tracked in `PROGRESS.md`.
 
 ## License
-MIT — see [`LICENSE`](./LICENSE).
+
+MIT © 2026 Pavit Singh

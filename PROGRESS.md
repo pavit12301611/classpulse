@@ -1,46 +1,46 @@
-# ClassPulse — Build Progress
+# ClassPulse — Build Progress & Gate Honesty Log
 
-**Hackathon:** Cosmo Hacks 2026 (Middle/High School division, India)  
-**Build Window:** Dec 19, 2026 9:30 PM IST (10:00 AM CST) → Jan 18, 2027 4:00 PM CST (Jan 19, 3:30 AM IST)  
-**Current Phase:** `PHASE 0 — ARCHITECTURE VALIDATION`
+> **Last updated:** Dec 19, 2026 (`arena/3ee27ed4-classpulse`)
+> **Honesty rule:** No gate, drill, or test is marked `PASS` until actually executed and verified.
 
-## Phase 0 Checklist (Dec 19 → Dec 21)
-- [x] Verify official build window open on Devpost (`Sat Dec 19, 2026 21:47 IST` / `10:17 AM CST`, "30 more days to deadline")
-- [x] Verify public repo `pavit12301611/classpulse` created inside window (`2026-12-19T16:13:17Z`)
-- [x] Split master brief + extracts into `docs/` (`MISSION.md` master verbatim + 8 extracts)
-- [x] Add `LICENSE` (MIT), `.gitignore`, `.env.example`
-- [x] Provision Supabase project `classpulse-prod` (`ap-south-1` / Mumbai, free tier, ref `arnlwcvlvdupdzioadyy`) — new `sb_publishable_`/`sb_secret_` keys active
-- [x] Commit & apply versioned SQL migrations (`0001`–`0005`): 21 core tables (no gated-feature tables), 100% RLS enabled, Realtime on 4 tables, `notes` Storage bucket (5 MB, NO SVG), least-privilege `backup_reader` role + permissive SELECT policies
-- [x] **Gate (a) — Recovery migration prototype + FK-coverage test (`supabase/tests/gate_a_recovery_test.sql`):** `GATE_A_PASS` — 19/19 `auth.users` FKs covered, collision/role-transfer/personal-row merge/single-use/throttle/zero-dangling-refs all verified inside rolled-back transaction on Postgres 17
-- [x] **Gate (b) — Two-user RLS harness (`supabase/tests/gate_b_rls_test.sql`):** `GATE_B_PASS` — **caught & fixed a real Postgres privilege bug** (`classes.code` table-level `SELECT` grant had shadowed column-level `REVOKE`; fixed in migration `0005`), verified outsider/member/teacher/creator isolation, showcase read-only, `change_log` creator-only, Storage bucket config, and `backup_reader` catalog invariants (21/21 SELECT policies & grants, 0 write grants)
-- [ ] **Gate (c) / G4 — Live encrypted backup restore drill:** Scripts (`scripts/backup.sh`, `scripts/restore-drill.sh`), `RESTORE.md`, and `.github/workflows/backup.yml` are ready. **Pending:** owner sets `backup_reader` password + `age` keypair + runs live `pg_dump → age → decrypt → restore` into a scratch Supabase project (build sandbox blocks outbound Postgres connections)
-- [x] Prepare `api/healthz.js`, `vercel.json` (CSP + security headers), `.github/workflows/keep-alive.yml`
-- [ ] **Owner Auth Config Checklist (Supabase Dashboard):**
-  - Enable Anonymous Sign-ins (`external_anonymous_users_enabled` is currently `false`)
-  - Enable Manual Identity Linking (`security_manual_linking_enabled` is currently `false`)
-  - Set OTP length to `6` (`mailer_otp_length` is currently `8`)
-  - Customize both Sign-in OTP and Email-Change templates to show `{{ .Token }}` prominently (currently default link templates)
-  - Update Site URL & Redirect URLs after Vercel production deploy
+## Phase Status
 
-## Feature Gates Status
-| Gate | Feature | Status |
-|------|---------|--------|
-| G1 | Recovery-code migration | Prototype SQL **PASS** (`GATE_A_PASS`); full browser E2E pending Phase 1 |
-| G2 | Profile switcher (two-tab guard) | Not started (target Dec 29) |
-| G3 | Offline write queue + conflicts | Not started (target Jan 3) |
-| G4 | Encrypted nightly backups | **In progress** (scripts + `backup_reader` verified; live restore drill pending) |
-| G5 | Web Push / service worker | Stretch |
-| G6 | ClassBrain AI doubt bot | Gated (start only if core + Quiz Lab green by Jan 6) |
-| G7 | Focus Together | Gated (start only if core green by Jan 6) |
-| G8 | Anonymous Doubt Box | Gated (start only if core green by Jan 6) |
+| Phase | Status | Evidence |
+|---|---|---|
+| Phase 0 — Window & Repo Check | **DONE** | Devpost window open (Dec 19, 2026 10:00 AM CST → Jan 18, 2027 4:00 PM CST); public repo `pavit12301611/classpulse` verified |
+| Phase 0 — Supabase Backend (`classpulse-prod`) | **DONE** | `arnlwcvlvdupdzioadyy` (`ap-south-1`, Postgres 17, `ACTIVE_HEALTHY`); 5/5 migrations applied; 21/21 tables RLS enabled |
+| Phase 0 — Gate (a): Recovery-Code Migration Prototype | **PASS** | `supabase/tests/gate_a_recovery_test.sql` → `GATE_A_PASS`, 19/19 `auth.users` FKs covered, 0 leftover rows |
+| Phase 0 — Gate (b): Two-User RLS & Code Leak Harness | **PASS** | `supabase/tests/gate_b_rls_test.sql` → `GATE_B_PASS` (caught & fixed `classes.code` table-level SELECT leak via migration `0005`) |
+| Phase 0 — Gate (c) / G4: Encrypted Backup & Restore Drill | **IN PROGRESS** | `scripts/backup.sh`, `scripts/restore-drill.sh`, `RESTORE.md`, `.github/workflows/backup.yml` ready; awaiting owner `backup_reader` password + `age` keypair + live run |
+| Phase 1 — Design System & Core Utilities | **DONE** | Paper/Ink tokens (`src/index.css`), `src/types.ts`, 14 `src/lib/*` modules, live `10-DEMO` showcase seed (`supabase/seed_showcase.sql`) |
+| Phase 2 — Full UI & All Screens | **DONE** | `PulseHero.tsx` (Canvas 2D), Landing, Join/Create, Fix Access (Golden Rule), Class Workspace (Home, Timetable + Overrides, Deadline Radar, Notices + Read Aloud, Notes + Enhance, Board, Quiz Lab, Tomorrow Digest, Settings/Creator), Teacher Quick View, Printable A4 `/poster`, Privacy EN/HI, Terms, Feedback & Changelog sheets |
+| Phase 3 — Verification, Tests & CI | **DONE (local)** | `tsc --noEmit` clean; Vitest `12/12` passed; Vite build OK; **173.8 KB gzipped JS** (< 200 KB budget); zero `innerHTML`/`dangerouslySetInnerHTML`; `.github/workflows/ci.yml` added |
 
-## Milestones
-- **Dec 21:** Complete Gate (c) live drill + Phase 0 scaffold
-- **Dec 24:** Anonymous auth + join/create RPC + class switcher + showcase + sandbox + Playwright golden path
-- **Dec 26:** Timetable + overrides + deadline radar (CORE MVP DEMOABLE)
-- **Dec 29:** G2 profile switcher + G1 E2E recovery code
-- **Jan 3:** Notices/notes + offline-lite + seed + keep-alive + G4 backups + Privacy/Terms + Lighthouse CI
-- **Jan 10:** Quiz Lab + Teacher view + Board + Digest + Hindi + Export + Archive + /poster
-- **Jan 11–14:** Feature freeze + device lab pass #1 + QA matrix + final restore drill
-- **Jan 15–16:** Device lab pass #2 + demo video + early Devpost submission
-- **Jan 18, 4:00 PM CST (Jan 19, 3:30 AM IST):** Hard stop
+## Feature Gates (G1–G8)
+
+| Gate | Feature | Status | Notes |
+|---|---|---|---|
+| **G1** | Core identity, RLS & Golden Rule recovery | **PARTIAL** | DB/RLS/RPCs passed Gates (a) & (b); live browser OTP upgrade/restore pending owner Dashboard toggles |
+| **G2** | Live Realtime & offline snapshot cache | **PARTIAL** | Implemented (`subscribeToClassChannel`, `idb` cache); live multi-tab test pending anon sign-in toggle |
+| **G3** | Offline write queue | **HELD** | Not built; offline writes intentionally blocked with honest message |
+| **G4** | Encrypted nightly backup + verified restore drill | **IN PROGRESS** | Scripts & workflow ready; pending owner `age` keypair & `BACKUP_DATABASE_URL` |
+| **G5** | External uptime / health monitoring | **READY** | `api/healthz.js` & `keep-alive.yml` ready; pending Vercel deploy + `HEALTHZ_URL` var |
+| **G6** | ClassBrain AI doubt bot / AI quiz gen | **HELD** | Disabled in UI; manual quiz builder works at ₹0 cost |
+| **G7** | Focus Together rooms | **HELD** | Not enabled until G1–G5 pass |
+| **G8** | Anonymous Doubt Box | **HELD** | Not enabled until moderation & retention drill pass |
+
+## Pending Owner Actions (External Dashboards)
+1. **Supabase Dashboard (`arnlwcvlvdupdzioadyy`) → Auth:**
+   - Enable **Anonymous sign-ins**
+   - Enable **Manual linking**
+   - Change **Email OTP length** from `8` → `6`
+   - Update Auth email templates to show `{{ .Token }}`
+   - Set **Site URL** + **Redirect URLs** after Vercel deploy
+   - Rotate DB password & set `backup_reader` login password
+2. **GitHub Actions (repo vars/secrets):**
+   - Generate `age` keypair → add `AGE_RECIPIENT` variable (keep private key offline!)
+   - Add `BACKUP_DATABASE_URL` secret
+   - Run `backup.yml` & `scripts/restore-drill.sh` to close Gate (c)/G4
+   - Add `HEALTHZ_URL` variable after Vercel deploy
+3. **Vercel Deploy:**
+   - Import `pavit12301611/classpulse` and set `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`

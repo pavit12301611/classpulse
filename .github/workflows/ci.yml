@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'arena/**']
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Check gzipped initial JS bundle budget (< 200 KB)
+        run: |
+          bytes=$(gzip -c dist/assets/*.js | wc -c)
+          kb=$((bytes / 1024))
+          echo "Total JS gzipped: ${kb} KB (budget: < 200 KB)"
+          test "$kb" -lt 200
+
+      - name: Ban innerHTML / dangerouslySetInnerHTML
+        run: |
+          if grep -rnE "dangerouslySetInnerHTML|innerHTML" src/; then
+            echo "ERROR: Unsafe DOM injection detected."
+            exit 1
+          fi
+          echo "Clean: zero innerHTML / dangerouslySetInnerHTML."
