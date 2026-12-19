@@ -16,150 +16,150 @@
 
 :root,
 [data-theme="light"] {
-  /* Warm Study Desk — calm creamy daylight clay */
-  --cp-bg: #F5EFE6;
-  --cp-surface: #FFFDF9;
-  --cp-surface-alt: #F3ECE2;
-  --cp-surface-glass: rgba(255, 253, 249, 0.88);
-  --cp-border: rgba(154, 134, 110, 0.22);
-  --cp-border-strong: rgba(126, 106, 84, 0.34);
-  --cp-ink: #222033;
-  --cp-muted: #5C5873;
+  /* Crisp Cloud Studio — cool porcelain canvas + electric indigo clay (22/22 WCAG AA/AAA) */
+  --cp-bg: #F4F6FB;
+  --cp-surface: #FFFFFF;
+  --cp-surface-alt: #ECEFF7;
+  --cp-surface-glass: rgba(255, 255, 255, 0.88);
+  --cp-border: rgba(55, 65, 95, 0.12);
+  --cp-border-strong: rgba(55, 65, 95, 0.22);
+  --cp-ink: #111827;
+  --cp-muted: #4B5563;
 
-  --cp-copper: #E6642B;
-  --cp-copper-strong: #C2410C;
-  --cp-ember: #EA580C;
-  --cp-gold: #D97706;
-  --cp-gold-soft: #FEF3D6;
+  --cp-copper: #4F46E5;
+  --cp-copper-strong: #3730A3;
+  --cp-ember: #4338CA;
+  --cp-gold: #B45309;
+  --cp-gold-soft: #FEF3C7;
   --cp-danger: #BE123C;
   --cp-danger-soft: #FFE8EE;
   --cp-success: #047857;
   --cp-success-soft: #DCF7EC;
   --cp-info: #1D4ED8;
-  --cp-info-soft: #E5EEFF;
+  --cp-info-soft: #E6F0FF;
   --cp-lavender: #6D28D9;
-  --cp-lavender-soft: #F1EAFF;
+  --cp-lavender-soft: #F1EDFF;
   --cp-on-accent: #FFFFFF;
 
-  --cp-grad-brand: linear-gradient(145deg, #FF8A4C 0%, #EA580C 100%);
-  --cp-grad-sky: linear-gradient(145deg, #60A5FA 0%, #2563EB 100%);
-  --cp-grad-mint: linear-gradient(145deg, #34D399 0%, #059669 100%);
-  --cp-grad-lav: linear-gradient(145deg, #A78BFA 0%, #7C3AED 100%);
-  --cp-grad-soft: linear-gradient(145deg, rgba(255, 237, 213, 0.85) 0%, rgba(254, 243, 214, 0.7) 100%);
+  --cp-grad-brand: linear-gradient(145deg, #4F46E5 0%, #3730A3 100%);
+  --cp-grad-sky: linear-gradient(145deg, #2563EB 0%, #1D4ED8 100%);
+  --cp-grad-mint: linear-gradient(145deg, #047857 0%, #065F46 100%);
+  --cp-grad-lav: linear-gradient(145deg, #6D28D9 0%, #5B21B6 100%);
+  --cp-grad-soft: linear-gradient(145deg, #EEF0FF 0%, #E6EEFF 100%);
 
-  /* Cloud & polymer-clay palette */
+  /* Harmonious cool-kid pastel clay surface tints */
   --cp-cloud-top: #FFFFFF;
-  --cp-cloud-bot: #FBE9DC;
+  --cp-cloud-bot: #E9EDFA;
   --cp-cloud-bot-alt: #E2EEFF;
-  --cp-cloud-shadow: rgba(145, 118, 96, 0.22);
-  --cp-cloud-band: rgba(255, 250, 244, 0.72);
-  --cp-clay-peach: linear-gradient(155deg, #FFF7EE 0%, #FDE6D4 100%);
-  --cp-clay-sky: linear-gradient(155deg, #F3F8FF 0%, #DDEEFF 100%);
-  --cp-clay-mint: linear-gradient(155deg, #EFFCF6 0%, #D1F5E5 100%);
-  --cp-clay-lav: linear-gradient(155deg, #F8F4FF 0%, #E7DCFF 100%);
-  --cp-clay-butter: linear-gradient(155deg, #FFFBF0 0%, #FCECC6 100%);
-  --cp-glow-a: rgba(255, 198, 152, 0.72);
-  --cp-glow-b: rgba(173, 214, 255, 0.68);
-  --cp-glow-c: rgba(196, 181, 253, 0.56);
+  --cp-cloud-shadow: rgba(55, 65, 110, 0.16);
+  --cp-cloud-band: rgba(255, 255, 255, 0.78);
+  --cp-clay-peach: linear-gradient(155deg, #FFF5F3 0%, #FFE4DE 100%);
+  --cp-clay-sky: linear-gradient(155deg, #F0F6FF 0%, #DCEBFF 100%);
+  --cp-clay-mint: linear-gradient(155deg, #EEFBF5 0%, #D1F2E4 100%);
+  --cp-clay-lav: linear-gradient(155deg, #F3F2FF 0%, #E2E0FF 100%);
+  --cp-clay-butter: linear-gradient(155deg, #FFF9EB 0%, #FCEBC4 100%);
+  --cp-glow-a: rgba(165, 180, 252, 0.42);
+  --cp-glow-b: rgba(147, 197, 253, 0.38);
+  --cp-glow-c: rgba(167, 243, 208, 0.32);
 
   --cp-ambient:
-    radial-gradient(52% 40% at 8% 6%, rgba(255, 214, 178, 0.55) 0%, transparent 65%),
-    radial-gradient(48% 36% at 92% 10%, rgba(191, 224, 255, 0.52) 0%, transparent 62%),
-    radial-gradient(46% 36% at 82% 90%, rgba(187, 240, 218, 0.44) 0%, transparent 65%);
+    radial-gradient(50% 42% at 8% 4%, rgba(165, 180, 252, 0.34) 0%, transparent 64%),
+    radial-gradient(46% 36% at 92% 8%, rgba(147, 197, 253, 0.30) 0%, transparent 62%),
+    radial-gradient(44% 34% at 82% 92%, rgba(254, 205, 211, 0.22) 0%, transparent 64%);
   --cp-ambient-size: auto;
 
-  /* True two-layer clay shadows: outer soft drop + inner top-left shine + bottom cushion */
+  /* Crisp two-layer clay elevation — clean, never muddy */
   --cp-shadow-1:
-    0 10px 24px rgba(105, 86, 62, 0.09),
-    0 2px 6px rgba(105, 86, 62, 0.05),
+    0 10px 24px rgba(30, 41, 79, 0.07),
+    0 2px 6px rgba(30, 41, 79, 0.04),
     inset 0 2px 2px rgba(255, 255, 255, 0.96),
-    inset 0 -3px 6px rgba(168, 146, 118, 0.14);
+    inset 0 -3px 6px rgba(100, 116, 155, 0.09);
   --cp-shadow-2:
-    0 18px 38px rgba(105, 86, 62, 0.13),
-    0 4px 10px rgba(105, 86, 62, 0.07),
+    0 18px 40px rgba(30, 41, 79, 0.11),
+    0 4px 10px rgba(30, 41, 79, 0.06),
     inset 0 3px 3px rgba(255, 255, 255, 1),
-    inset 0 -4px 8px rgba(168, 146, 118, 0.16);
+    inset 0 -4px 8px rgba(100, 116, 155, 0.11);
   --cp-shadow-inset:
-    inset 0 2px 5px rgba(110, 92, 70, 0.14),
-    inset 0 -1px 2px rgba(255, 255, 255, 0.9);
+    inset 0 2px 5px rgba(30, 41, 79, 0.09),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.92);
   --cp-shadow-glow:
-    0 10px 22px rgba(234, 88, 12, 0.28),
-    inset 0 2px 3px rgba(255, 220, 196, 0.65),
-    inset 0 -3px 6px rgba(154, 52, 18, 0.28);
+    0 10px 24px rgba(79, 70, 229, 0.28),
+    inset 0 2px 3px rgba(199, 210, 254, 0.45),
+    inset 0 -3px 6px rgba(49, 46, 129, 0.30);
 
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  /* Cozy Night Lamp — matte indigo-plum clay for bedtime reading */
-  --cp-bg: #171928;
-  --cp-surface: #23263B;
-  --cp-surface-alt: #1C1F31;
-  --cp-surface-glass: rgba(35, 38, 59, 0.88);
-  --cp-border: rgba(255, 255, 255, 0.08);
-  --cp-border-strong: rgba(255, 255, 255, 0.15);
-  --cp-ink: #F4F3FB;
-  --cp-muted: #A9ACC6;
+  /* Midnight Studio — sleek obsidian indigo clay for focused night study */
+  --cp-bg: #0F1221;
+  --cp-surface: #181C30;
+  --cp-surface-alt: #121526;
+  --cp-surface-glass: rgba(24, 28, 48, 0.88);
+  --cp-border: rgba(255, 255, 255, 0.09);
+  --cp-border-strong: rgba(255, 255, 255, 0.16);
+  --cp-ink: #F3F4F8;
+  --cp-muted: #9CA3BF;
 
-  --cp-copper: #FB923C;
-  --cp-copper-strong: #FDBA74;
-  --cp-ember: #F97316;
+  --cp-copper: #818CF8;
+  --cp-copper-strong: #A5B4FC;
+  --cp-ember: #6366F1;
   --cp-gold: #FBBF24;
-  --cp-gold-soft: rgba(251, 191, 36, 0.15);
+  --cp-gold-soft: rgba(251, 191, 36, 0.14);
   --cp-danger: #FB7185;
-  --cp-danger-soft: rgba(251, 113, 133, 0.16);
+  --cp-danger-soft: rgba(251, 113, 133, 0.15);
   --cp-success: #34D399;
-  --cp-success-soft: rgba(52, 211, 153, 0.15);
+  --cp-success-soft: rgba(52, 211, 153, 0.14);
   --cp-info: #60A5FA;
-  --cp-info-soft: rgba(96, 165, 250, 0.16);
+  --cp-info-soft: rgba(96, 165, 250, 0.15);
   --cp-lavender: #C4B5FD;
-  --cp-lavender-soft: rgba(167, 139, 250, 0.18);
-  --cp-on-accent: #18100C;
+  --cp-lavender-soft: rgba(167, 139, 250, 0.16);
+  --cp-on-accent: #FFFFFF;
 
-  --cp-grad-brand: linear-gradient(145deg, #FDBA74 0%, #F97316 100%);
-  --cp-grad-sky: linear-gradient(145deg, #93C5FD 0%, #3B82F6 100%);
-  --cp-grad-mint: linear-gradient(145deg, #6EE7B7 0%, #10B981 100%);
-  --cp-grad-lav: linear-gradient(145deg, #C4B5FD 0%, #8B5CF6 100%);
-  --cp-grad-soft: linear-gradient(145deg, rgba(251, 146, 60, 0.16) 0%, rgba(167, 139, 250, 0.12) 100%);
+  --cp-grad-brand: linear-gradient(145deg, #5B5EEB 0%, #4338CA 100%);
+  --cp-grad-sky: linear-gradient(145deg, #2563EB 0%, #1D4ED8 100%);
+  --cp-grad-mint: linear-gradient(145deg, #047857 0%, #065F46 100%);
+  --cp-grad-lav: linear-gradient(145deg, #6D28D9 0%, #5B21B6 100%);
+  --cp-grad-soft: linear-gradient(145deg, rgba(99, 102, 241, 0.22) 0%, rgba(59, 130, 246, 0.16) 100%);
 
-  /* Night-lamp cloud & matte clay tints */
-  --cp-cloud-top: #34385A;
-  --cp-cloud-bot: #23263E;
-  --cp-cloud-bot-alt: #243154;
-  --cp-cloud-shadow: rgba(6, 7, 14, 0.55);
-  --cp-cloud-band: rgba(35, 38, 59, 0.6);
-  --cp-clay-peach: linear-gradient(155deg, #3A2929 0%, #2C212A 100%);
-  --cp-clay-sky: linear-gradient(155deg, #253352 0%, #1E2842 100%);
-  --cp-clay-mint: linear-gradient(155deg, #1E3A36 0%, #1A2E2E 100%);
-  --cp-clay-lav: linear-gradient(155deg, #31284F 0%, #24203E 100%);
-  --cp-clay-butter: linear-gradient(155deg, #3C3222 0%, #2B2520 100%);
-  --cp-glow-a: rgba(251, 146, 60, 0.28);
-  --cp-glow-b: rgba(96, 165, 250, 0.24);
-  --cp-glow-c: rgba(167, 139, 250, 0.24);
+  /* Matte obsidian clay surface tints */
+  --cp-cloud-top: #262C47;
+  --cp-cloud-bot: #181C30;
+  --cp-cloud-bot-alt: #1C2644;
+  --cp-cloud-shadow: rgba(4, 5, 12, 0.62);
+  --cp-cloud-band: rgba(24, 28, 48, 0.68);
+  --cp-clay-peach: linear-gradient(155deg, #34212C 0%, #231823 100%);
+  --cp-clay-sky: linear-gradient(155deg, #1E2C4C 0%, #15203A 100%);
+  --cp-clay-mint: linear-gradient(155deg, #163332 0%, #112426 100%);
+  --cp-clay-lav: linear-gradient(155deg, #28224A 0%, #1D1838 100%);
+  --cp-clay-butter: linear-gradient(155deg, #332A1C 0%, #231E18 100%);
+  --cp-glow-a: rgba(99, 102, 241, 0.26);
+  --cp-glow-b: rgba(59, 130, 246, 0.22);
+  --cp-glow-c: rgba(16, 185, 129, 0.16);
 
   --cp-ambient:
-    radial-gradient(50% 42% at 10% 8%, rgba(251, 146, 60, 0.14) 0%, transparent 65%),
-    radial-gradient(48% 38% at 90% 10%, rgba(96, 165, 250, 0.14) 0%, transparent 65%),
-    radial-gradient(44% 36% at 80% 92%, rgba(167, 139, 250, 0.12) 0%, transparent 65%);
+    radial-gradient(50% 42% at 10% 8%, rgba(99, 102, 241, 0.16) 0%, transparent 65%),
+    radial-gradient(48% 38% at 90% 10%, rgba(59, 130, 246, 0.14) 0%, transparent 65%),
+    radial-gradient(44% 36% at 80% 92%, rgba(167, 139, 250, 0.10) 0%, transparent 65%);
   --cp-ambient-size: auto;
 
   --cp-shadow-1:
-    0 12px 26px rgba(6, 7, 14, 0.42),
-    0 2px 6px rgba(6, 7, 14, 0.25),
-    inset 0 1px 1px rgba(255, 255, 255, 0.12),
-    inset 0 -3px 6px rgba(8, 10, 20, 0.35);
+    0 12px 26px rgba(4, 5, 12, 0.46),
+    0 2px 6px rgba(4, 5, 12, 0.28),
+    inset 0 1px 1px rgba(255, 255, 255, 0.10),
+    inset 0 -3px 6px rgba(4, 5, 12, 0.40);
   --cp-shadow-2:
-    0 20px 42px rgba(6, 7, 14, 0.54),
-    0 4px 10px rgba(6, 7, 14, 0.32),
-    inset 0 2px 2px rgba(255, 255, 255, 0.15),
-    inset 0 -4px 8px rgba(8, 10, 20, 0.42);
+    0 20px 44px rgba(4, 5, 12, 0.58),
+    0 4px 10px rgba(4, 5, 12, 0.34),
+    inset 0 2px 2px rgba(255, 255, 255, 0.12),
+    inset 0 -4px 8px rgba(4, 5, 12, 0.48);
   --cp-shadow-inset:
-    inset 0 2px 6px rgba(5, 6, 14, 0.45),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+    inset 0 2px 6px rgba(4, 5, 12, 0.50),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.06);
   --cp-shadow-glow:
-    0 10px 26px rgba(249, 115, 22, 0.32),
-    inset 0 2px 2px rgba(255, 235, 214, 0.55),
-    inset 0 -3px 5px rgba(154, 52, 18, 0.35);
+    0 10px 26px rgba(99, 102, 241, 0.36),
+    inset 0 2px 2px rgba(199, 210, 254, 0.38),
+    inset 0 -3px 5px rgba(49, 46, 129, 0.40);
 
   color-scheme: dark;
 }

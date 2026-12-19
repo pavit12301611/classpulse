@@ -1,0 +1,97 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+function luminance(hex: string): number {
+  const clean = hex.replace('#', '');
+  const rgb = [0, 2, 4].map((i) => {
+    const v = parseInt(clean.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!;
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (l1! + 0.05) / (l2! + 0.05);
+}
+
+function extractThemeVars(css: string, blockMarker: string): Record<string, string> {
+  const idx = css.indexOf(blockMarker);
+  expect(idx).toBeGreaterThanOrEqual(0);
+  const blockEnd = css.indexOf('}', idx);
+  const block = css.slice(idx, blockEnd);
+  const vars: Record<string, string> = {};
+  for (const m of block.matchAll(/(--cp-[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) {
+    vars[m[1]!] = m[2]!;
+  }
+  return vars;
+}
+
+describe('design system WCAG AA contrast & SEO/PWA contract', () => {
+  const css = readFileSync(resolve('src/index.css'), 'utf8');
+  const light = extractThemeVars(css, '[data-theme="light"]');
+  const dark = extractThemeVars(css, '[data-theme="dark"]');
+
+  it('passes WCAG AA (>= 4.5:1) on light theme core & accent pairs', () => {
+    expect(contrastRatio(light['--cp-ink']!, light['--cp-bg']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light['--cp-muted']!, light['--cp-bg']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light['--cp-ink']!, light['--cp-surface']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light['--cp-muted']!, light['--cp-surface']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light['--cp-copper-strong']!, light['--cp-surface']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light['--cp-on-accent']!, light['--cp-copper']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light['--cp-on-accent']!, light['--cp-copper-strong']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light['--cp-success']!, light['--cp-success-soft']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light['--cp-danger']!, light['--cp-danger-soft']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light['--cp-gold']!, light['--cp-surface']!)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('passes WCAG AA (>= 4.5:1) on dark theme core & accent pairs', () => {
+    expect(contrastRatio(dark['--cp-ink']!, dark['--cp-bg']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark['--cp-muted']!, dark['--cp-bg']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark['--cp-ink']!, dark['--cp-surface']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark['--cp-muted']!, dark['--cp-surface']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark['--cp-copper-strong']!, dark['--cp-surface']!)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark['--cp-gold']!, dark['--cp-surface']!)).toBeGreaterThanOrEqual(4.5);
+    // Gradient brand start (#5B5EEB) & end (#4338CA) with on-accent
+    expect(contrastRatio(dark['--cp-on-accent']!, '#5B5EEB')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark['--cp-on-accent']!, '#4338CA')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps index.html bootstrap storage keys synced with app state & SEO tags present', () => {
+    const html = readFileSync(resolve('index.html'), 'utf8');
+    expect(html).toContain("cp_theme_v5");
+    expect(html).toContain("cp_text_scale");
+    expect(html).toContain("cp.v1.lang");
+    expect(html).toContain('rel="canonical"');
+    expect(html).toContain('property="og:image"');
+    expect(html).toContain('name="twitter:card"');
+    expect(html).toContain('apple-touch-icon.png');
+  });
+
+  it('keeps robots.txt, sitemap.xml, and manifest icons valid', () => {
+    const robots = readFileSync(resolve('public/robots.txt'), 'utf8');
+    expect(robots).toContain('Disallow: /c/');
+    expect(robots).toContain('Disallow: /fix-access');
+    expect(robots).toContain('Sitemap:');
+
+    const sitemap = readFileSync(resolve('public/sitemap.xml'), 'utf8');
+    expect(sitemap).toContain('<loc>https://classpulse-blond.vercel.app/</loc>');
+    expect(sitemap).not.toContain('/c/');
+
+    const manifest = JSON.parse(readFileSync(resolve('public/manifest.webmanifest'), 'utf8')) as {
+      icons: Array<{ sizes: string; purpose?: string }>;
+    };
+    const sizes = manifest.icons.map((i) => i.sizes);
+    expect(sizes).toContain('192x192');
+    expect(sizes).toContain('512x512');
+    expect(manifest.icons.some((i) => i.purpose === 'maskable')).toBe(true);
+  });
+
+  it('keeps ModalSheet rendered via createPortal to avoid parent transform offset bugs', () => {
+    const sheets = readFileSync(resolve('src/components/Sheets.tsx'), 'utf8');
+    expect(sheets).toContain('createPortal(');
+    expect(sheets).toContain('document.body');
+    expect(sheets).toContain('items-center justify-center');
+  });
+});
