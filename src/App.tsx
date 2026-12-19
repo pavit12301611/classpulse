@@ -161,6 +161,83 @@ export function App() {
     safeSetLocal('cp_text_scale', textScale);
   }, [textScale]);
 
+  // Dynamic route-level document title, description, robots & canonical URL
+  useEffect(() => {
+    const ORIGIN = 'https://classpulse-blond.vercel.app';
+    let title = 'ClassPulse — One code for your whole class';
+    let description =
+      'ClassPulse — one shared brain for every classroom. Live timetable, deadline radar, notices, notes, bag packer, and daily WhatsApp digest. No registration wall.';
+    let robots = 'index,follow';
+    let canonical = `${ORIGIN}/`;
+
+    if (route.name === 'privacy') {
+      title = 'Privacy Notice — ClassPulse';
+      description = 'Plain-language English and Hindi privacy notice explaining what ClassPulse stores, how student data is protected, and how to delete your account.';
+      canonical = `${ORIGIN}/privacy`;
+    } else if (route.name === 'terms') {
+      title = 'Terms & Disclaimer — ClassPulse';
+      description = 'Terms of use, disclaimers, and classroom moderation rules for ClassPulse.';
+      canonical = `${ORIGIN}/terms`;
+    } else if (route.name === 'class') {
+      const clsName = snapshot?.classRecord.name;
+      title = clsName ? `${clsName} — ClassPulse` : 'Classroom Desk — ClassPulse';
+      description = 'Shared classroom workspace on ClassPulse.';
+      robots = 'noindex,nofollow';
+      canonical = `${ORIGIN}/c/${route.classId}`;
+    } else if (route.name === 'teacher') {
+      const clsName = snapshot?.classRecord.name;
+      title = clsName ? `${clsName} (Teacher View) — ClassPulse` : 'Teacher Quick View — ClassPulse';
+      description = 'Read-only teacher view for a ClassPulse classroom.';
+      robots = 'noindex,nofollow';
+      canonical = `${ORIGIN}/teacher/${route.classId}`;
+    } else if (route.name === 'poster') {
+      const clsName = snapshot?.classRecord.name;
+      title = clsName ? `${clsName} Poster — ClassPulse` : 'Printable Join Poster — ClassPulse';
+      description = 'Printable A4 QR join poster for a ClassPulse classroom.';
+      robots = 'noindex,nofollow';
+      canonical = `${ORIGIN}/poster/${route.classId}`;
+    } else if (route.name === 'join') {
+      title =
+        route.mode === 'create' ? 'Create a Class — ClassPulse' : 'Join a Class — ClassPulse';
+      description =
+        'Enter your class code or create a shared classroom desk on ClassPulse — no registration wall.';
+      canonical = `${ORIGIN}/join`;
+    } else if (route.name === 'fix-access') {
+      title = 'Fix Access — ClassPulse';
+      description = 'Recover classroom access using a saved recovery code or verified email.';
+      robots = 'noindex,nofollow';
+      canonical = `${ORIGIN}/fix-access`;
+    } else if (route.name === 'not-found') {
+      title = 'Page not found — ClassPulse';
+      description = 'The requested ClassPulse page does not exist.';
+      robots = 'noindex,nofollow';
+      canonical = `${ORIGIN}/`;
+    }
+
+    document.title = title;
+    const setMeta = (attr: 'name' | 'property', key: string, value: string) => {
+      let el = document.querySelector(`meta[${attr}="${key}"]`);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', value);
+    };
+    setMeta('name', 'description', description);
+    setMeta('name', 'robots', robots);
+    setMeta('property', 'og:title', title);
+    setMeta('property', 'og:description', description);
+    setMeta('property', 'og:url', canonical);
+    let link = document.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'canonical');
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', canonical);
+  }, [route, snapshot?.classRecord.name]);
+
   useEffect(() => {
     safeSetLocal('cp_data_saver', dataSaverPref);
   }, [dataSaverPref]);
