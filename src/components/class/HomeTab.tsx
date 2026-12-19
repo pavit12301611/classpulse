@@ -1,21 +1,23 @@
 import {
   AlertCircle,
+  Backpack,
   CalendarClock,
   CheckCircle2,
   Copy,
   Flag,
-  FlaskConical,
+  Headphones,
+  HeartHandshake,
   Megaphone,
   Search,
   Share2,
   Sparkles,
-  Timer,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useState } from 'react';
 import { buildDigestText, buildWhatsAppShareUrl, shareOrCopyText } from '../../lib/code';
 import { useI18n } from '../../lib/i18n';
+import { buildSevenDayCrunch } from '../../lib/studentTools';
 import {
   formatIstDateLabel,
   formatTimeShort,
@@ -39,7 +41,8 @@ export function HomeTab({
   onOpenRadar,
   onOpenNotes,
   onOpenQuiz,
-  onOpenFocus,
+  onOpenBag,
+  onOpenAbsent,
   onOpenDigest,
   onOpenSearch,
   onCloneSandbox,
@@ -52,7 +55,8 @@ export function HomeTab({
   onOpenRadar: () => void;
   onOpenNotes: () => void;
   onOpenQuiz: () => void;
-  onOpenFocus: () => void;
+  onOpenBag: () => void;
+  onOpenAbsent: () => void;
   onOpenDigest: () => void;
   onOpenSearch: () => void;
   onCloneSandbox: () => void;
@@ -71,6 +75,8 @@ export function HomeTab({
   const ranked = rankAssignments(snapshot.assignments, doneSet, nowMs);
   const urgent = ranked.filter((r) => r.urgency === 'overdue' || r.urgency === 'due_soon').slice(0, 3);
   const pinnedNotices = snapshot.notices.filter((n) => n.pinned).slice(0, 2);
+  const crunch = buildSevenDayCrunch(snapshot.assignments, doneSet, snapshot.events, nowMs);
+  const maxCrunchScore = Math.max(3, ...crunch.days.map((d) => d.score));
 
   const totalHomework = snapshot.assignments.length;
   const doneHomework = snapshot.assignments.filter((a) => doneSet.has(a.id)).length;
@@ -242,25 +248,81 @@ export function HomeTab({
         </button>
       </div>
 
-      {/* Quick Tools Action Dock */}
-      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-        <button type="button" onClick={onOpenFocus} className="cp-card cp-card-interactive flex flex-col items-center gap-1.5 p-3.5 text-center">
-          <Timer className="h-5 w-5" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">Focus 25m</span>
+      {/* Real-Life Student Solvers Dock */}
+      <div className="cp-grid-frame grid-cols-2 sm:grid-cols-4">
+        <button type="button" onClick={onOpenBag} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
+          <Backpack className="h-5 w-5" style={{ color: 'var(--cp-gold)' }} aria-hidden="true" />
+          <span className="text-xs font-bold">Pack Bag</span>
+          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Tomorrow&apos;s books</span>
         </button>
-        <button type="button" onClick={onOpenQuiz} className="cp-card cp-card-interactive flex flex-col items-center gap-1.5 p-3.5 text-center">
-          <FlaskConical className="h-5 w-5" style={{ color: 'var(--cp-gold)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">Flashcards</span>
+        <button type="button" onClick={onOpenAbsent} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
+          <HeartHandshake className="h-5 w-5" style={{ color: 'var(--cp-danger)' }} aria-hidden="true" />
+          <span className="text-xs font-bold">I Was Absent</span>
+          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>1-tap catch-up</span>
         </button>
-        <button type="button" onClick={onOpenSearch} className="cp-card cp-card-interactive flex flex-col items-center gap-1.5 p-3.5 text-center">
+        <button type="button" onClick={onOpenQuiz} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
+          <Headphones className="h-5 w-5" style={{ color: 'var(--cp-success)' }} aria-hidden="true" />
+          <span className="text-xs font-bold">Bus Audio</span>
+          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Hands-free Q&amp;A</span>
+        </button>
+        <button type="button" onClick={onOpenSearch} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
           <Search className="h-5 w-5" style={{ color: 'var(--cp-info)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">Search</span>
-        </button>
-        <button type="button" onClick={onOpenDigest} className="cp-card cp-card-interactive hidden flex-col items-center gap-1.5 p-3.5 text-center sm:flex">
-          <Copy className="h-5 w-5" style={{ color: 'var(--cp-success)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">Digest</span>
+          <span className="text-xs font-bold">Search (⌘K)</span>
+          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Find anything</span>
         </button>
       </div>
+
+      {/* 7-Day Crunch Meter (Panic Preventer) */}
+      <section className="cp-card space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--cp-copper-strong)' }}>
+              7-Day Crunch Meter
+            </p>
+            <h2 className="text-sm font-bold">Spot heavy exam &amp; homework weeks early</h2>
+          </div>
+          <button type="button" onClick={onOpenRadar} className="text-xs font-semibold underline" style={{ color: 'var(--cp-copper-strong)' }}>
+            Open Radar
+          </button>
+        </div>
+        <div className="grid grid-cols-7 gap-1.5 pt-1">
+          {crunch.days.map((d) => {
+            const pct = Math.max(14, Math.round((d.score / maxCrunchScore) * 100));
+            const color =
+              d.level === 'heavy'
+                ? 'var(--cp-danger)'
+                : d.level === 'medium'
+                  ? 'var(--cp-gold)'
+                  : d.level === 'light'
+                    ? 'var(--cp-info)'
+                    : 'var(--cp-success)';
+            return (
+              <button
+                key={d.date}
+                type="button"
+                onClick={onOpenRadar}
+                className="flex flex-col items-center gap-1.5 rounded-lg p-1.5 transition hover:opacity-90"
+                style={{ background: 'var(--cp-surface-alt)' }}
+                title={`${d.shortDay} ${d.dayNum}: ${d.assignmentsDue.length} HW, ${d.exams.length} exams`}
+              >
+                <div className="flex h-12 w-full items-end justify-center">
+                  <div
+                    className="w-full max-w-[20px] rounded-t-md transition-all"
+                    style={{ height: `${pct}%`, background: color, opacity: d.score === 0 ? 0.35 : 0.92 }}
+                  />
+                </div>
+                <span className="font-mono text-[10px] font-bold leading-none">{d.shortDay.slice(0, 3)}</span>
+                <span className="text-[10px] tabular-nums leading-none" style={{ color: 'var(--cp-muted)' }}>
+                  {d.score === 0 ? '—' : `${d.score}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="rounded-lg px-3 py-2 text-xs leading-relaxed" style={{ background: 'var(--cp-grad-soft)', color: 'var(--cp-ink)' }}>
+          {crunch.nudge}
+        </p>
+      </section>
 
       {/* Urgent Deadlines */}
       <section>

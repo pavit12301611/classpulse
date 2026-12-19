@@ -1,8 +1,10 @@
 import {
+  Backpack,
   BookOpen,
   CalendarClock,
   FileText,
   FlaskConical,
+  HeartHandshake,
   Home,
   LayoutGrid,
   Moon,
@@ -14,6 +16,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
+import { AbsentCatchUpModal } from './components/class/AbsentCatchUpModal';
+import { BagPackerTab } from './components/class/BagPackerTab';
 import { BoardTab } from './components/class/BoardTab';
 import { DigestTab } from './components/class/DigestTab';
 import { FocusTab } from './components/class/FocusTab';
@@ -113,12 +117,13 @@ export function App() {
   // Sheets & Modals
   const [showAuth, setShowAuth] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
+  const [showAbsent, setShowAbsent] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
 
-  // Preferences
-  const [theme, setTheme] = useState<ThemeMode>(() => (safeGetLocal('cp_theme') === 'dark' ? 'dark' : 'light'));
+  // Preferences — default to Ambrel Obsidian ("dark") for v3 grid aesthetic
+  const [theme, setTheme] = useState<ThemeMode>(() => (safeGetLocal('cp_theme_v3') === 'light' ? 'light' : 'dark'));
   const [textScale, setTextScale] = useState<'100' | '112' | '125'>(() => {
     const v = safeGetLocal('cp_text_scale');
     return v === '112' || v === '125' ? v : '100';
@@ -144,7 +149,7 @@ export function App() {
   // Apply theme & text scale to root
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    safeSetLocal('cp_theme', theme);
+    safeSetLocal('cp_theme_v3', theme);
   }, [theme]);
 
   useEffect(() => {
@@ -636,12 +641,16 @@ export function App() {
                 onOpenRadar={() => setTab('radar')}
                 onOpenNotes={() => setTab('notes')}
                 onOpenQuiz={() => setTab('quiz')}
-                onOpenFocus={() => setTab('focus')}
+                onOpenBag={() => setTab('bag')}
+                onOpenAbsent={() => setShowAbsent(true)}
                 onOpenDigest={() => setTab('digest')}
                 onOpenSearch={() => setShowSearch(true)}
                 onCloneSandbox={handleCloneSandbox}
                 onToast={showToast}
               />
+            )}
+            {tab === 'bag' && (
+              <BagPackerTab snapshot={snapshot} clock={clock} onToast={showToast} />
             )}
             {tab === 'timetable' && (
               <TimetableTab
@@ -762,8 +771,8 @@ export function App() {
             onClick={() => setShowMoreSheet(true)}
             className="flex min-h-[48px] flex-col items-center justify-center rounded-xl text-[11px] font-semibold transition"
             style={{
-              color: ['board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
-              background: ['board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-grad-soft)' : 'transparent',
+              color: ['bag', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
+              background: ['bag', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-grad-soft)' : 'transparent',
             }}
           >
             <LayoutGrid className="mb-0.5 h-5 w-5" aria-hidden="true" />
@@ -772,14 +781,38 @@ export function App() {
         </div>
       </nav>
 
-      {/* More Studio Sheet */}
+      {/* More Studio Sheet — real-life student tools front & center, Pomodoro tucked safely here */}
       <ModalSheet open={showMoreSheet} title="Study & Class Tools" onClose={() => setShowMoreSheet(false)}>
         <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('bag');
+              setShowMoreSheet(false);
+            }}
+            className="cp-card cp-card-interactive flex flex-col items-start gap-1.5 p-4 text-left"
+          >
+            <Backpack className="h-5 w-5" style={{ color: 'var(--cp-gold)' }} />
+            <span className="font-bold">Bag Packer</span>
+            <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>Tomorrow&apos;s books &amp; gear</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowMoreSheet(false);
+              setShowAbsent(true);
+            }}
+            className="cp-card cp-card-interactive flex flex-col items-start gap-1.5 p-4 text-left"
+          >
+            <HeartHandshake className="h-5 w-5" style={{ color: 'var(--cp-danger)' }} />
+            <span className="font-bold">I Was Absent</span>
+            <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>1-tap catch-up packet</span>
+          </button>
           {([
-            { id: 'focus', label: 'Focus Studio', desc: 'Pomodoro + rain audio', icon: Timer },
-            { id: 'quiz', label: 'Quiz & Cards', desc: '3D recall + note converter', icon: FlaskConical },
+            { id: 'quiz', label: 'Quiz & Audio', desc: '3D cards + bus ride audio', icon: FlaskConical },
             { id: 'board', label: 'Board', desc: 'Exams & opportunities', icon: LayoutGrid },
             { id: 'digest', label: 'Digest', desc: 'Tomorrow for WhatsApp', icon: Send },
+            { id: 'focus', label: 'Focus Timer', desc: 'Pomodoro + rain audio', icon: Timer },
             { id: 'settings', label: 'Settings', desc: 'Code, QR, access & theme', icon: Settings },
           ] as const).map((item) => {
             const Icon = item.icon;
@@ -801,6 +834,16 @@ export function App() {
           })}
         </div>
       </ModalSheet>
+
+      {snapshot && (
+        <AbsentCatchUpModal
+          open={showAbsent}
+          onClose={() => setShowAbsent(false)}
+          snapshot={snapshot}
+          clock={clock}
+          onToast={showToast}
+        />
+      )}
 
       {snapshot && (
         <CommandSearch

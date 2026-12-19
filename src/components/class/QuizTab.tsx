@@ -1,5 +1,5 @@
-import { CheckCircle2, Layers, Play, Plus, RotateCw, Trash2, Wand2, XCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { CheckCircle2, Headphones, Layers, Pause, Play, Plus, RotateCw, Trash2, Wand2, XCircle } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createManualQuiz, deleteQuiz, submitQuizAttempt } from '../../lib/api';
 import { buildMcqsFromCards, extractCardsFromNoteText } from '../../lib/noteToCards';
 import type { ClassSnapshot, Quiz } from '../../types';
@@ -35,6 +35,29 @@ export function QuizTab({
   const [cardIdx, setCardIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [mastered, setMastered] = useState<number[]>([]);
+
+  // Hands-free "Bus Ride" Audio Revision state
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioPhase, setAudioPhase] = useState<'idle' | 'question' | 'pause' | 'answer'>('idle');
+  const [audioRate, setAudioRate] = useState<0.85 | 1 | 1.25>(1);
+  const [audioLang, setAudioLang] = useState<'en-IN' | 'hi-IN'>('en-IN');
+  const audioTimerRef = useRef<number | null>(null);
+  const audioPlayingRef = useRef(false);
+
+  const stopBusAudio = () => {
+    audioPlayingRef.current = false;
+    setAudioPlaying(false);
+    setAudioPhase('idle');
+    if (audioTimerRef.current) {
+      window.clearTimeout(audioTimerRef.current);
+      audioTimerRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  useEffect(() => () => stopBusAudio(), []);
 
   // Builder & Smart Note Extractor sheets
   const [showBuild, setShowBuild] = useState(false);
@@ -86,6 +109,62 @@ export function QuizTab({
       answer: q.options[q.correct_idx] ?? '',
     }));
   }, [activeQuiz, activeLocalDeck, snapshot.questionsByQuiz]);
+
+  const speakCardAt = (index: number) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      onToast('Audio revision is not supported in this browser.');
+      stopBusAudio();
+      return;
+    }
+    const card = activeCards[index];
+    if (!card || !audioPlayingRef.current) {
+      stopBusAudio();
+      return;
+    }
+
+    setCardIdx(index);
+    setFlipped(false);
+    setAudioPhase('question');
+    window.speechSynthesis.cancel();
+
+    const qUtter = new SpeechSynthesisUtterance(card.prompt);
+    qUtter.lang = audioLang;
+    qUtter.rate = audioRate;
+    qUtter.onend = () => {
+      if (!audioPlayingRef.current) return;
+      setAudioPhase('pause');
+      audioTimerRef.current = window.setTimeout(() => {
+        if (!audioPlayingRef.current) return;
+        setFlipped(true);
+        setAudioPhase('answer');
+        const aUtter = new SpeechSynthesisUtterance(card.answer);
+        aUtter.lang = audioLang;
+        aUtter.rate = audioRate;
+        aUtter.onend = () => {
+          if (!audioPlayingRef.current) return;
+          audioTimerRef.current = window.setTimeout(() => {
+            if (!audioPlayingRef.current) return;
+            speakCardAt((index + 1) % activeCards.length);
+          }, 1200);
+        };
+        aUtter.onerror = () => stopBusAudio();
+        window.speechSynthesis.speak(aUtter);
+      }, 2800);
+    };
+    qUtter.onerror = () => stopBusAudio();
+    window.speechSynthesis.speak(qUtter);
+  };
+
+  const toggleBusAudio = () => {
+    if (audioPlaying) {
+      stopBusAudio();
+      return;
+    }
+    if (activeCards.length === 0) return;
+    audioPlayingRef.current = true;
+    setAudioPlaying(true);
+    speakCardAt(cardIdx);
+  };
 
   const submitRun = async () => {
     if (!activeQuiz) return;
@@ -291,7 +370,7 @@ export function QuizTab({
       <ModalSheet
         open={Boolean(activeQuiz || activeLocalDeck)}
         title={activeLocalDeck?.title ?? activeQuiz?.title ?? 'Study'}
-        onClose={() => { setActiveQuiz(null); setActiveLocalDeck(null); }}
+        onClose={() => { stopBusAudio(); setActiveQuiz(null); setActiveLocalDeck(null); }}
       >
         {activeQuiz && (
           <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg p-1" style={{ background: 'var(--cp-surface-alt)' }}>
@@ -381,6 +460,66 @@ export function QuizTab({
               >
                 Got it! →
               </button>
+            </div>
+
+            {/* Hands-Free "Bus Ride" Audio Revision Player */}
+            <div
+              className="rounded-xl border p-3.5"
+              style={{
+                background: 'var(--cp-grad-soft)',
+                borderColor: 'color-mix(in srgb, var(--cp-gold) 32%, transparent)',
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Headphones className="h-4 w-4" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
+                  <div>
+                    <p className="text-xs font-bold">Bus Ride Audio Mode</p>
+                    <p className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>
+                      {audioPhase === 'question'
+                        ? 'Reading question...'
+                        : audioPhase === 'pause'
+                          ? 'Think for 3s...'
+                          : audioPhase === 'answer'
+                            ? 'Reading answer...'
+                            : 'Hands-free Q → 3s pause → A loop'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {audioPlaying && (
+                    <div className="mr-1 flex h-5 items-end gap-0.5" aria-hidden="true">
+                      <span className="cp-wave-bar" style={{ animationDelay: '0ms' }} />
+                      <span className="cp-wave-bar" style={{ animationDelay: '180ms' }} />
+                      <span className="cp-wave-bar" style={{ animationDelay: '360ms' }} />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAudioLang((l) => (l === 'en-IN' ? 'hi-IN' : 'en-IN'))}
+                    className="rounded-md border px-2 py-1 text-[10px] font-bold"
+                    style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface)' }}
+                  >
+                    {audioLang === 'en-IN' ? 'EN' : 'हिन्दी'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAudioRate((r) => (r === 1 ? 1.25 : r === 1.25 ? 0.85 : 1))}
+                    className="rounded-md border px-2 py-1 font-mono text-[10px] font-bold tabular-nums"
+                    style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface)' }}
+                  >
+                    {audioRate}x
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleBusAudio}
+                    className="cp-btn cp-btn-primary min-h-[34px] px-3 text-xs"
+                  >
+                    {audioPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                    {audioPlaying ? 'Stop' : 'Listen'}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         ) : activeQuiz ? (

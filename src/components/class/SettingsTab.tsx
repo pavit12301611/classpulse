@@ -336,28 +336,16 @@ export function SettingsTab({
                   <Mail className="h-4 w-4" /> Save
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await linkOAuthIdentity('google');
-                    if ('error' in res) onToast(res.error);
-                  }}
-                  className="cp-btn cp-btn-secondary w-full text-xs"
-                >
-                  Link Google
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await linkOAuthIdentity('apple');
-                    if ('error' in res) onToast(`${res.error} (Requires Apple Developer account)`);
-                  }}
-                  className="cp-btn cp-btn-secondary w-full text-xs"
-                >
-                  Link Apple
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await linkOAuthIdentity('google');
+                  if ('error' in res) onToast(res.error);
+                }}
+                className="cp-btn cp-btn-oauth text-xs"
+              >
+                Link Google account
+              </button>
             </form>
           )}
 
