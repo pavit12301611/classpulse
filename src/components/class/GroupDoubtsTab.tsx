@@ -272,11 +272,10 @@ export function GroupDoubtsTab({
     }
     const sb = getSupabase();
     if (!sb) return;
+    // Server derives author_id, class_id, is_teacher & author_label via trigger + column grants.
     const { error } = await sb.from('doubt_answers').insert({
       doubt_id: doubtId,
       class_id: snapshot.classRecord.id,
-      author_label: label,
-      is_teacher: canModerate,
       body,
     });
     if (error) {
