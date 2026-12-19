@@ -58,6 +58,9 @@
   --cp-clay-mint: linear-gradient(155deg, #EFFCF6 0%, #D1F5E5 100%);
   --cp-clay-lav: linear-gradient(155deg, #F8F4FF 0%, #E7DCFF 100%);
   --cp-clay-butter: linear-gradient(155deg, #FFFBF0 0%, #FCECC6 100%);
+  --cp-glow-a: rgba(255, 198, 152, 0.72);
+  --cp-glow-b: rgba(173, 214, 255, 0.68);
+  --cp-glow-c: rgba(196, 181, 253, 0.56);
 
   --cp-ambient:
     radial-gradient(52% 40% at 8% 6%, rgba(255, 214, 178, 0.55) 0%, transparent 65%),
@@ -130,6 +133,9 @@
   --cp-clay-mint: linear-gradient(155deg, #1E3A36 0%, #1A2E2E 100%);
   --cp-clay-lav: linear-gradient(155deg, #31284F 0%, #24203E 100%);
   --cp-clay-butter: linear-gradient(155deg, #3C3222 0%, #2B2520 100%);
+  --cp-glow-a: rgba(251, 146, 60, 0.28);
+  --cp-glow-b: rgba(96, 165, 250, 0.24);
+  --cp-glow-c: rgba(167, 139, 250, 0.24);
 
   --cp-ambient:
     radial-gradient(50% 42% at 10% 8%, rgba(251, 146, 60, 0.14) 0%, transparent 65%),

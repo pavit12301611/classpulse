@@ -285,10 +285,10 @@ export function App() {
   );
 
   useEffect(() => {
-    if (route.name === 'class' || route.name === 'teacher') {
+    if (route.name === 'class' || route.name === 'teacher' || route.name === 'poster') {
       void refreshClass(route.classId, userId);
     }
-  }, [route.name, route.name === 'class' || route.name === 'teacher' ? route.classId : '', userId, refreshClass]);
+  }, [route.name, route.name === 'class' || route.name === 'teacher' || route.name === 'poster' ? route.classId : '', userId, refreshClass]);
 
   useEffect(() => {
     if (route.name !== 'class' || !snapshot || isLocalPreview || !online || !userId) {
@@ -512,9 +512,24 @@ export function App() {
   }
 
   if (route.name === 'poster') {
+    const fallbackName =
+      snapshot?.classRecord.id === route.classId
+        ? snapshot.classRecord.name
+        : savedProfiles.find((p) => p.lastClassId === route.classId)?.lastClassName ?? 'ClassPulse';
+    if (loadingClass && !snapshot) {
+      return (
+        <main id="main-content" className="flex min-h-dvh items-center justify-center p-4">
+          <div className="cp-card w-full max-w-md space-y-3 p-6" aria-busy="true">
+            <div className="cp-skeleton h-8 w-2/3" />
+            <div className="cp-skeleton h-48 w-full" />
+            <div className="cp-skeleton h-10 w-1/2" />
+          </div>
+        </main>
+      );
+    }
     return (
       <PosterView
-        className={snapshot?.classRecord.name ?? 'ClassPulse'}
+        className={fallbackName}
         joinCode={route.code ?? posterCode}
         onBack={() => navigate({ name: 'class', classId: route.classId }, `/c/${route.classId}`)}
       />
