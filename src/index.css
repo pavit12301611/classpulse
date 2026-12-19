@@ -47,6 +47,18 @@
   --cp-grad-lav: linear-gradient(145deg, #A78BFA 0%, #7C3AED 100%);
   --cp-grad-soft: linear-gradient(145deg, rgba(255, 237, 213, 0.85) 0%, rgba(254, 243, 214, 0.7) 100%);
 
+  /* Cloud & polymer-clay palette */
+  --cp-cloud-top: #FFFFFF;
+  --cp-cloud-bot: #FBE9DC;
+  --cp-cloud-bot-alt: #E2EEFF;
+  --cp-cloud-shadow: rgba(145, 118, 96, 0.22);
+  --cp-cloud-band: rgba(255, 250, 244, 0.72);
+  --cp-clay-peach: linear-gradient(155deg, #FFF7EE 0%, #FDE6D4 100%);
+  --cp-clay-sky: linear-gradient(155deg, #F3F8FF 0%, #DDEEFF 100%);
+  --cp-clay-mint: linear-gradient(155deg, #EFFCF6 0%, #D1F5E5 100%);
+  --cp-clay-lav: linear-gradient(155deg, #F8F4FF 0%, #E7DCFF 100%);
+  --cp-clay-butter: linear-gradient(155deg, #FFFBF0 0%, #FCECC6 100%);
+
   --cp-ambient:
     radial-gradient(52% 40% at 8% 6%, rgba(255, 214, 178, 0.55) 0%, transparent 65%),
     radial-gradient(48% 36% at 92% 10%, rgba(191, 224, 255, 0.52) 0%, transparent 62%),
@@ -106,6 +118,18 @@
   --cp-grad-mint: linear-gradient(145deg, #6EE7B7 0%, #10B981 100%);
   --cp-grad-lav: linear-gradient(145deg, #C4B5FD 0%, #8B5CF6 100%);
   --cp-grad-soft: linear-gradient(145deg, rgba(251, 146, 60, 0.16) 0%, rgba(167, 139, 250, 0.12) 100%);
+
+  /* Night-lamp cloud & matte clay tints */
+  --cp-cloud-top: #34385A;
+  --cp-cloud-bot: #23263E;
+  --cp-cloud-bot-alt: #243154;
+  --cp-cloud-shadow: rgba(6, 7, 14, 0.55);
+  --cp-cloud-band: rgba(35, 38, 59, 0.6);
+  --cp-clay-peach: linear-gradient(155deg, #3A2929 0%, #2C212A 100%);
+  --cp-clay-sky: linear-gradient(155deg, #253352 0%, #1E2842 100%);
+  --cp-clay-mint: linear-gradient(155deg, #1E3A36 0%, #1A2E2E 100%);
+  --cp-clay-lav: linear-gradient(155deg, #31284F 0%, #24203E 100%);
+  --cp-clay-butter: linear-gradient(155deg, #3C3222 0%, #2B2520 100%);
 
   --cp-ambient:
     radial-gradient(50% 42% at 10% 8%, rgba(251, 146, 60, 0.14) 0%, transparent 65%),
@@ -462,6 +486,34 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
   animation: cp-shimmer 1.4s ease-in-out infinite;
 }
 
+/* Soft floating motion for sculpted clay clouds & orbs */
+@keyframes cp-float-slow {
+  0%, 100% { transform: translateY(0px) translateX(0px); }
+  50% { transform: translateY(-9px) translateX(6px); }
+}
+@keyframes cp-float-med {
+  0%, 100% { transform: translateY(0px) translateX(0px); }
+  50% { transform: translateY(-12px) translateX(-4px); }
+}
+.cp-float-slow { animation: cp-float-slow 8s ease-in-out infinite; }
+.cp-float-med { animation: cp-float-med 5.8s ease-in-out infinite; }
+
+/* Sculpted pillow-clay card variants (real matte polymer-clay feel) */
+.cp-clay-pill {
+  box-shadow:
+    0 16px 34px rgba(105, 86, 62, 0.13),
+    0 4px 10px rgba(105, 86, 62, 0.06),
+    inset 0 4px 6px rgba(255, 255, 255, 0.72),
+    inset 0 -6px 12px rgba(120, 95, 72, 0.12);
+}
+[data-theme="dark"] .cp-clay-pill {
+  box-shadow:
+    0 18px 36px rgba(5, 6, 14, 0.5),
+    0 4px 10px rgba(5, 6, 14, 0.3),
+    inset 0 2px 4px rgba(255, 255, 255, 0.12),
+    inset 0 -6px 12px rgba(5, 6, 14, 0.4);
+}
+
 @media (max-width: 640px) {
   :root {
     --cp-r-hero: 26px;
@@ -477,6 +529,6 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cp-screen-in, .cp-ring-soon, .cp-done-pop, .cp-skeleton, .cp-live-dot, .cp-wave-bar { animation: none !important; }
+  .cp-screen-in, .cp-ring-soon, .cp-done-pop, .cp-skeleton, .cp-live-dot, .cp-wave-bar, .cp-float-slow, .cp-float-med { animation: none !important; }
   .cp-btn, .cp-card, .cp-flip-card, .cp-strike-text::after { transition: none !important; }
 }
