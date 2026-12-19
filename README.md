@@ -1,6 +1,7 @@
 # ClassPulse
 
 > **One class, one shared brain. WhatsApp stays the mouth.**
+> **Live Production:** https://classpulse-blond.vercel.app · **Health:** https://classpulse-blond.vercel.app/api/healthz
 
 Built for **Cosmo Hacks 2026** (**Middle/High School** division) by Pavit Singh.
 Free, open-source (MIT), ad-free classroom coordination for `10-B`-style Indian school classrooms — zero sign-in wall, adjusted timetable with live IST overrides, ranked deadline radar, notices with Read Aloud, compressed blackboard notes, exams/opportunities/community board, private self-check quizzes, one-tap WhatsApp digest, `.ics` calendar export, Teacher Quick View, and printable A4 QR poster.

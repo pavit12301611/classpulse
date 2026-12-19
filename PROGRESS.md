@@ -14,33 +14,29 @@
 | Phase 0 — Gate (c) / G4: Encrypted Backup & Restore Drill | **IN PROGRESS** | `scripts/backup.sh`, `scripts/restore-drill.sh`, `RESTORE.md`, `.github/workflows/backup.yml` ready; awaiting owner `backup_reader` password + `age` keypair + live run |
 | Phase 1 — Design System & Core Utilities | **DONE** | Paper/Ink tokens (`src/index.css`), `src/types.ts`, 14 `src/lib/*` modules, live `10-DEMO` showcase seed (`supabase/seed_showcase.sql`) |
 | Phase 2 — Full UI & All Screens | **DONE** | `PulseHero.tsx` (Canvas 2D), Landing, Join/Create, Fix Access (Golden Rule), Class Workspace (Home, Timetable + Overrides, Deadline Radar, Notices + Read Aloud, Notes + Enhance, Board, Quiz Lab, Tomorrow Digest, Settings/Creator), Teacher Quick View, Printable A4 `/poster`, Privacy EN/HI, Terms, Feedback & Changelog sheets |
-| Phase 3 — Verification, Tests & CI | **DONE (local)** | `tsc --noEmit` clean; Vitest `12/12` passed; Vite build OK; **173.8 KB gzipped JS** (< 200 KB budget); zero `innerHTML`/`dangerouslySetInnerHTML`; `.github/workflows/ci.yml` added |
+| Phase 3 — Verification, Tests & CI | **DONE** | GitHub Actions `CI` run `50516791295` **green in 25s** (`tsc --noEmit`, Vitest `12/12`, `vite build`, **173.8 KB gzipped JS**, zero `innerHTML`/`dangerouslySetInnerHTML`); PR #1 merged to `main` (`8fd4ccc`) |
+| Phase 4 — Production Deploy & Healthz | **DONE** | Vercel `classpulse` (`prj_pM7zgK0EUuWpkNRYEpq2KqlnODh0`) live at **`https://classpulse-blond.vercel.app`** (`READY`, 21s); `/api/healthz` returned `{"ok":true,"db_time":"2026-12-19T17:24:01.534759+00:00"}`; Supabase Auth `site_url`, `uri_allow_list`, anon sign-ins, manual linking, OTP length `6`, Brevo SMTP (`smtp-relay.brevo.com:587`, 30/hr), and 3 `{{ .Token }}` templates verified live |
 
 ## Feature Gates (G1–G8)
 
 | Gate | Feature | Status | Notes |
 |---|---|---|---|
-| **G1** | Core identity, RLS & Golden Rule recovery | **PARTIAL** | DB/RLS/RPCs passed Gates (a) & (b); live browser OTP upgrade/restore pending owner Dashboard toggles |
-| **G2** | Live Realtime & offline snapshot cache | **PARTIAL** | Implemented (`subscribeToClassChannel`, `idb` cache); live multi-tab test pending anon sign-in toggle |
+| **G1** | Core identity, RLS & Golden Rule recovery | **PARTIAL** | DB/RLS/RPCs passed Gates (a) & (b); Auth + Brevo SMTP + `{{ .Token }}` templates live; live browser OTP upgrade/restore check pending real-device smoke test |
+| **G2** | Live Realtime & offline snapshot cache | **PARTIAL** | Implemented (`subscribeToClassChannel`, `idb` cache); live multi-tab test pending real-device smoke test |
 | **G3** | Offline write queue | **HELD** | Not built; offline writes intentionally blocked with honest message |
-| **G4** | Encrypted nightly backup + verified restore drill | **IN PROGRESS** | Scripts & workflow ready; pending owner `age` keypair & `BACKUP_DATABASE_URL` |
-| **G5** | External uptime / health monitoring | **READY** | `api/healthz.js` & `keep-alive.yml` ready; pending Vercel deploy + `HEALTHZ_URL` var |
+| **G4** | Encrypted nightly backup + verified restore drill | **IN PROGRESS** | Scripts & workflow ready; pending owner `backup_reader` password + `age` keypair + live run |
+| **G5** | External uptime / health monitoring | **PARTIAL** | Live `/api/healthz` verified HTTP 200 `{ok:true}`; pending `HEALTHZ_URL` repo variable (integration token gets HTTP 403 on Actions variables API) |
 | **G6** | ClassBrain AI doubt bot / AI quiz gen | **HELD** | Disabled in UI; manual quiz builder works at ₹0 cost |
 | **G7** | Focus Together rooms | **HELD** | Not enabled until G1–G5 pass |
 | **G8** | Anonymous Doubt Box | **HELD** | Not enabled until moderation & retention drill pass |
 
-## Pending Owner Actions (External Dashboards)
-1. **Supabase Dashboard (`arnlwcvlvdupdzioadyy`) → Auth:**
-   - Enable **Anonymous sign-ins**
-   - Enable **Manual linking**
-   - Change **Email OTP length** from `8` → `6`
-   - Update Auth email templates to show `{{ .Token }}`
-   - Set **Site URL** + **Redirect URLs** after Vercel deploy
-   - Rotate DB password & set `backup_reader` login password
-2. **GitHub Actions (repo vars/secrets):**
-   - Generate `age` keypair → add `AGE_RECIPIENT` variable (keep private key offline!)
-   - Add `BACKUP_DATABASE_URL` secret
-   - Run `backup.yml` & `scripts/restore-drill.sh` to close Gate (c)/G4
-   - Add `HEALTHZ_URL` variable after Vercel deploy
-3. **Vercel Deploy:**
-   - Import `pavit12301611/classpulse` and set `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY`
+## Pending Owner Actions (Cannot Be Done From Sandbox)
+1. **GitHub Actions Variables/Secrets** (`pavit12301611/classpulse` → Settings → Secrets and variables → Actions):
+   - Add **Variable** `HEALTHZ_URL` = `https://classpulse-blond.vercel.app/api/healthz`
+   - Generate local `age` keypair (`age-keygen -o classpulse-backup-private.key`), keep private key offline, add **Variable** `AGE_RECIPIENT` = `age1...`
+   - Add **Secret** `BACKUP_DATABASE_URL` = `backup_reader.arnlwcvlvdupdzioadyy` Session pooler URL
+2. **Supabase Dashboard (`arnlwcvlvdupdzioadyy`):**
+   - Rotate DB password (save in password manager)
+   - Set `backup_reader` login password in SQL Editor (`ALTER ROLE backup_reader LOGIN PASSWORD '...';`)
+3. **Run live G4 restore drill** from local machine against a temporary scratch Supabase project and delete scratch project.
+4. **Real phone smoke test** (`docs/device-lab.md`) + **Cosmo Hacks 2026 demo video** (state *"Middle/High School division"* in first 5 seconds; deadline Jan 18, 2027 4:00 PM CST / Jan 19, 3:30 AM IST).
