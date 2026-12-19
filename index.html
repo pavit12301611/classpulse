@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="ClassPulse — one shared brain for every classroom. Live timetable, deadline radar, notices, notes, and daily WhatsApp digest. No registration wall." />
+    <meta name="theme-color" content="#C0714C" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#17130F" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="ClassPulse" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>ClassPulse — One code for your whole class</title>
+    <script>
+      // Apply saved theme & text-size before first paint to avoid flash
+      (function () {
+        try {
+          var t = localStorage.getItem('cp.v1.theme') || 'system';
+          var isDark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+          var sz = Number(localStorage.getItem('cp.v1.textSize') || '100');
+          if (sz >= 85 && sz <= 125) {
+            document.documentElement.style.setProperty('--cp-text-scale', String(sz / 100));
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,731 @@
+import {
+  BookOpen,
+  CalendarClock,
+  FileText,
+  FlaskConical,
+  Home,
+  LayoutGrid,
+  Moon,
+  Send,
+  Settings,
+  Sun,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BoardTab } from './components/class/BoardTab';
+import { DigestTab } from './components/class/DigestTab';
+import { HomeTab } from './components/class/HomeTab';
+import { NotesNoticesTab } from './components/class/NotesNoticesTab';
+import { QuizTab } from './components/class/QuizTab';
+import { RadarTab } from './components/class/RadarTab';
+import { SettingsTab } from './components/class/SettingsTab';
+import { TimetableTab } from './components/class/TimetableTab';
+import { ConnectionChip } from './components/ConnectionChip';
+import { ModalSheet } from './components/Sheets';
+import {
+  cloneDemoClassRpc,
+  fetchClassSnapshot,
+  SHOWCASE_CLASS_ID,
+} from './lib/api';
+import { ensureExplicitAnonymousSession, friendlyAuthError } from './lib/auth';
+import { useOnlineStatus } from './lib/dataSaver';
+import { useI18n } from './lib/i18n';
+import {
+  bumpEpoch,
+  captureEpoch,
+  isEpochCurrent,
+  listSavedProfiles,
+  saveLocalProfile,
+  subscribeProfileSwitch,
+} from './lib/profiles';
+import { buildShowcasePreviewSnapshot } from './lib/showcaseFallback';
+import {
+  cacheClassSnapshot,
+  readCachedClassSnapshot,
+  requestPersistentStorage,
+  safeGetLocal,
+  safeSetLocal,
+} from './lib/storage';
+import { getSupabase, subscribeToClassChannel } from './lib/supabase';
+import { createServerClock, type ServerClock } from './lib/time';
+import type { ClassSnapshot, RealtimeStatus, SavedProfile, ThemeMode } from './types';
+import { FixAccessView } from './views/FixAccessView';
+import { JoinCreateView } from './views/JoinView';
+import { LandingView } from './views/LandingView';
+import { ChangelogSheet, FeedbackSheet, PrivacyView, TermsView } from './views/StaticPages';
+import { PosterView, TeacherQuickView } from './views/TeacherPosterViews';
+
+type Route =
+  | { name: 'landing' }
+  | { name: 'join'; mode: 'join' | 'create'; code: string }
+  | { name: 'fix-access'; reason?: string }
+  | { name: 'class'; classId: string }
+  | { name: 'teacher'; classId: string }
+  | { name: 'poster'; classId: string; code: string | null }
+  | { name: 'privacy' }
+  | { name: 'terms' };
+
+type ClassTab = 'home' | 'timetable' | 'radar' | 'notes' | 'board' | 'quiz' | 'digest' | 'settings';
+
+function parseRoute(): Route {
+  const path = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  if (path.startsWith('/join')) {
+    const mode = params.get('mode') === 'create' ? 'create' : 'join';
+    return { name: 'join', mode, code: params.get('code') ?? '' };
+  }
+  if (path.startsWith('/fix-access')) return { name: 'fix-access' };
+  if (path.startsWith('/privacy')) return { name: 'privacy' };
+  if (path.startsWith('/terms')) return { name: 'terms' };
+  const cMatch = path.match(/^\/c\/([^/]+)/);
+  if (cMatch) return { name: 'class', classId: cMatch[1]! };
+  const tMatch = path.match(/^\/teacher\/([^/]+)/);
+  if (tMatch) return { name: 'teacher', classId: tMatch[1]! };
+  const pMatch = path.match(/^\/poster\/([^/]+)/);
+  if (pMatch) return { name: 'poster', classId: pMatch[1]!, code: params.get('code') };
+  return { name: 'landing' };
+}
+
+export function App() {
+  const { t } = useI18n();
+  const online = useOnlineStatus();
+
+  const [route, setRoute] = useState<Route>(() => parseRoute());
+  const [tab, setTab] = useState<ClassTab>('home');
+  const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>(() => listSavedProfiles());
+  const [snapshot, setSnapshot] = useState<ClassSnapshot | null>(null);
+  const [loadingClass, setLoadingClass] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isLocalPreview, setIsLocalPreview] = useState(false);
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>('connecting');
+  const [clock, setClock] = useState<ServerClock>(() => createServerClock(null));
+  const [busyDemo, setBusyDemo] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [createdBanner, setCreatedBanner] = useState<string | null>(null);
+  const [posterCode, setPosterCode] = useState<string | null>(null);
+
+  // Sheets
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [showChangelog, setShowChangelog] = useState(false);
+  const [showMoreSheet, setShowMoreSheet] = useState(false);
+
+  // Preferences
+  const [theme, setTheme] = useState<ThemeMode>(() => (safeGetLocal('cp_theme') === 'dark' ? 'dark' : 'light'));
+  const [textScale, setTextScale] = useState<'100' | '112' | '125'>(() => {
+    const v = safeGetLocal('cp_text_scale');
+    return v === '112' || v === '125' ? v : '100';
+  });
+  const [dataSaverPref, setDataSaverPref] = useState<'auto' | 'on' | 'off'>(() => {
+    const v = safeGetLocal('cp_data_saver');
+    return v === 'on' || v === 'off' ? v : 'auto';
+  });
+
+  const toastTimerRef = useRef<number | null>(null);
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const navigate = useCallback((next: Route, url: string) => {
+    window.history.pushState({}, '', url);
+    setRoute(next);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  // Apply theme & text scale to root
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    safeSetLocal('cp_theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-text-scale', textScale);
+    safeSetLocal('cp_text_scale', textScale);
+  }, [textScale]);
+
+  useEffect(() => {
+    safeSetLocal('cp_data_saver', dataSaverPref);
+  }, [dataSaverPref]);
+
+  // Listen to browser back/forward
+  useEffect(() => {
+    const onPop = () => setRoute(parseRoute());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // Cross-tab profile switch notice
+  useEffect(() => {
+    return subscribeProfileSwitch(() => {
+      setSavedProfiles(listSavedProfiles());
+      showToast('Another tab switched class profile — reloading latest state.');
+    });
+  }, [showToast]);
+
+  // Passive auth listener (NEVER creates anon user automatically!)
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb) return;
+    void sb.auth.getSession().then(({ data }) => {
+      const u = data.session?.user;
+      if (u) {
+        setUserId(u.id);
+        setUserEmail(u.email ?? null);
+      }
+    });
+    const { data } = sb.auth.onAuthStateChange((_ev, session) => {
+      setUserId(session?.user?.id ?? null);
+      setUserEmail(session?.user?.email ?? null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  // Load class snapshot with offline cache fallback + epoch guard
+  const refreshClass = useCallback(
+    async (classId: string, activeUserId: string | null) => {
+      const myEpoch = captureEpoch();
+      if (isLocalPreview && classId === SHOWCASE_CLASS_ID) return;
+
+      if (!online) {
+        const cached = await readCachedClassSnapshot(activeUserId ?? 'anon', classId);
+        if (cached && isEpochCurrent(myEpoch)) {
+          setSnapshot(cached);
+          setRealtimeStatus('offline');
+          setClock((prev) => ({ ...prev, isStale: true }));
+        } else {
+          setLoadError('You are offline and this class is not cached yet.');
+        }
+        return;
+      }
+
+      if (!activeUserId) {
+        // Golden Rule: NEVER silently recreate an anonymous user!
+        const cached = await readCachedClassSnapshot('anon', classId);
+        if (cached) {
+          setSnapshot(cached);
+          setRealtimeStatus('readonly');
+          return;
+        }
+        if (classId === SHOWCASE_CLASS_ID) {
+          setSnapshot(buildShowcasePreviewSnapshot());
+          setIsLocalPreview(true);
+          setRealtimeStatus('readonly');
+          return;
+        }
+        navigate({ name: 'fix-access', reason: 'Your saved session is not active on this browser.' }, '/fix-access');
+        return;
+      }
+
+      setLoadingClass(true);
+      setLoadError(null);
+      try {
+        const snap = await fetchClassSnapshot(classId, activeUserId);
+        if (!isEpochCurrent(myEpoch)) return; // Stale response ignored
+        setSnapshot(snap);
+        setIsLocalPreview(false);
+        setClock(createServerClock(snap.serverTimeIso));
+        await cacheClassSnapshot(activeUserId, classId, snap);
+        void requestPersistentStorage();
+      } catch (err) {
+        if (!isEpochCurrent(myEpoch)) return;
+        const cached = await readCachedClassSnapshot(activeUserId, classId);
+        if (cached) {
+          setSnapshot(cached);
+          setRealtimeStatus('offline');
+          setClock((prev) => ({ ...prev, isStale: true }));
+          showToast('Showing saved board — could not reach server.');
+        } else {
+          setLoadError(friendlyAuthError(err));
+        }
+      } finally {
+        if (isEpochCurrent(myEpoch)) setLoadingClass(false);
+      }
+    },
+    [online, isLocalPreview, navigate, showToast],
+  );
+
+  // Trigger load when entering class / teacher route
+  useEffect(() => {
+    if (route.name === 'class' || route.name === 'teacher') {
+      void refreshClass(route.classId, userId);
+    }
+  }, [route.name, route.name === 'class' || route.name === 'teacher' ? route.classId : '', userId, refreshClass]);
+
+  // Single-channel Realtime subscription when viewing a live class
+  useEffect(() => {
+    if (route.name !== 'class' || !snapshot || isLocalPreview || !online || !userId) {
+      if (!online) setRealtimeStatus('offline');
+      return;
+    }
+    return subscribeToClassChannel({
+      classId: route.classId,
+      onChange: () => {
+        void refreshClass(route.classId, userId);
+      },
+      onStatus: (status) => setRealtimeStatus(status),
+    });
+  }, [route, snapshot?.classRecord.id, isLocalPreview, online, userId, refreshClass]);
+
+  // Try the Demo handler
+  const handleTryDemo = async () => {
+    setBusyDemo(true);
+    try {
+      const authRes = await ensureExplicitAnonymousSession();
+      if ('error' in authRes) {
+        // Fallback smoothly to read-only showcase preview until Dashboard toggles anon sign-ins ON
+        setSnapshot(buildShowcasePreviewSnapshot());
+        setIsLocalPreview(true);
+        setRealtimeStatus('readonly');
+        setTab('home');
+        navigate({ name: 'class', classId: SHOWCASE_CLASS_ID }, `/c/${SHOWCASE_CLASS_ID}`);
+        showToast('Preview mode (enable anonymous sign-ins in Supabase for live sync).');
+        return;
+      }
+      setUserId(authRes.userId);
+      setIsLocalPreview(false);
+      setTab('home');
+      bumpEpoch();
+      navigate({ name: 'class', classId: SHOWCASE_CLASS_ID }, `/c/${SHOWCASE_CLASS_ID}`);
+    } catch {
+      setSnapshot(buildShowcasePreviewSnapshot());
+      setIsLocalPreview(true);
+      setRealtimeStatus('readonly');
+      setTab('home');
+      navigate({ name: 'class', classId: SHOWCASE_CLASS_ID }, `/c/${SHOWCASE_CLASS_ID}`);
+    } finally {
+      setBusyDemo(false);
+    }
+  };
+
+  const handleCloneSandbox = async () => {
+    if (isLocalPreview || !userId) {
+      navigate({ name: 'join', mode: 'create', code: '' }, '/join?mode=create');
+      return;
+    }
+    try {
+      const res = await cloneDemoClassRpc();
+      showToast(`Personal 24h sandbox created! Code: ${res.code}`);
+      setCreatedBanner(res.code);
+      bumpEpoch();
+      navigate({ name: 'class', classId: res.class_id }, `/c/${res.class_id}`);
+    } catch (err) {
+      showToast(friendlyAuthError(err));
+    }
+  };
+
+  // Top-level route views
+  if (route.name === 'landing') {
+    return (
+      <>
+        <a href="#main-content" className="cp-skip-link">Skip to content</a>
+        <LandingView
+          savedProfiles={savedProfiles}
+          busyDemo={busyDemo}
+          onCreate={() => navigate({ name: 'join', mode: 'create', code: '' }, '/join?mode=create')}
+          onJoin={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
+          onTryDemo={handleTryDemo}
+          onResume={(p) => {
+            if (p.lastClassId) {
+              navigate({ name: 'class', classId: p.lastClassId }, `/c/${p.lastClassId}`);
+            }
+          }}
+          onOpenPrivacy={() => navigate({ name: 'privacy' }, '/privacy')}
+          onOpenTerms={() => navigate({ name: 'terms' }, '/terms')}
+          onOpenFeedback={() => setShowFeedback(true)}
+          onOpenChangelog={() => setShowChangelog(true)}
+        />
+        <FeedbackSheet open={showFeedback} onClose={() => setShowFeedback(false)} classId={null} userId={userId} />
+        <ChangelogSheet open={showChangelog} onClose={() => setShowChangelog(false)} />
+      </>
+    );
+  }
+
+  if (route.name === 'join') {
+    return (
+      <>
+        <a href="#main-content" className="cp-skip-link">Skip to content</a>
+        <JoinCreateView
+          initialMode={route.mode}
+          prefillCode={route.code}
+          savedProfiles={savedProfiles}
+          onBack={() => navigate({ name: 'landing' }, '/')}
+          onOpenRecover={() => navigate({ name: 'fix-access' }, '/fix-access')}
+          onSuccess={async (info) => {
+            setUserId(info.userId);
+            const sb = getSupabase();
+            const session = sb ? (await sb.auth.getSession()).data.session : null;
+            saveLocalProfile({
+              id: info.userId,
+              userId: info.userId,
+              displayName: info.displayName,
+              avatarEmoji: info.emoji,
+              lastClassId: info.classId,
+              lastClassName: info.className,
+              accessToken: session?.access_token ?? '',
+              refreshToken: session?.refresh_token ?? '',
+              updatedAt: Date.now(),
+            });
+            setSavedProfiles(listSavedProfiles());
+            bumpEpoch();
+            if (info.createdCode) setCreatedBanner(info.createdCode);
+            setTab('home');
+            navigate({ name: 'class', classId: info.classId }, `/c/${info.classId}`);
+          }}
+        />
+      </>
+    );
+  }
+
+  if (route.name === 'fix-access') {
+    return (
+      <>
+        <a href="#main-content" className="cp-skip-link">Skip to content</a>
+        <FixAccessView
+          reason={route.reason}
+          onBack={() => navigate({ name: 'landing' }, '/')}
+          onRecovered={(uid, msg) => {
+            setUserId(uid);
+            bumpEpoch();
+            showToast(msg);
+            navigate({ name: 'landing' }, '/');
+          }}
+          onContinueFresh={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
+        />
+      </>
+    );
+  }
+
+  if (route.name === 'privacy') {
+    return <PrivacyView onBack={() => navigate({ name: 'landing' }, '/')} />;
+  }
+  if (route.name === 'terms') {
+    return <TermsView onBack={() => navigate({ name: 'landing' }, '/')} />;
+  }
+
+  if (route.name === 'poster') {
+    return (
+      <PosterView
+        className={snapshot?.classRecord.name ?? 'ClassPulse'}
+        joinCode={route.code ?? posterCode}
+        onBack={() => navigate({ name: 'class', classId: route.classId }, `/c/${route.classId}`)}
+      />
+    );
+  }
+
+  if (route.name === 'teacher' && snapshot) {
+    return (
+      <TeacherQuickView
+        snapshot={snapshot}
+        clock={clock}
+        onBack={() => navigate({ name: 'class', classId: route.classId }, `/c/${route.classId}`)}
+      />
+    );
+  }
+
+  // Class Workspace Shell (/c/:classId)
+  const canEdit = Boolean(
+    snapshot && (snapshot.classRecord.my_role === 'creator' || snapshot.classRecord.my_role === 'teacher'),
+  );
+  const readOnly = Boolean(
+    isLocalPreview ||
+      snapshot?.classRecord.is_showcase ||
+      snapshot?.classRecord.archived_at ||
+      !online,
+  );
+
+  const navItems: { id: ClassTab; label: string; icon: typeof Home }[] = [
+    { id: 'home', label: t('navHome'), icon: Home },
+    { id: 'timetable', label: t('navTimetable'), icon: CalendarClock },
+    { id: 'radar', label: t('navRadar'), icon: BookOpen },
+    { id: 'notes', label: t('navNotes'), icon: FileText },
+  ];
+
+  return (
+    <div className="min-h-dvh pb-24 flex flex-col">
+      <a href="#main-content" className="cp-skip-link">Skip to content</a>
+
+      {/* Top Sticky App Bar */}
+      <header
+        className="no-print sticky top-0 z-30 border-b px-3 py-2.5 backdrop-blur"
+        style={{ background: 'color-mix(in srgb, var(--cp-surface) 92%, transparent)', borderColor: 'var(--cp-border)' }}
+      >
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate({ name: 'landing' }, '/')}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold"
+              style={{ background: 'var(--cp-copper-strong)', color: 'var(--cp-on-accent)' }}
+              aria-label="Back to ClassPulse home"
+            >
+              CP
+            </button>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-bold leading-tight sm:text-base">
+                {snapshot?.classRecord.name ?? 'Loading class...'}
+              </h1>
+              <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--cp-muted)' }}>
+                <span>{snapshot?.classRecord.my_avatar_emoji ?? '🎓'} {snapshot?.classRecord.my_display_name ?? ''}</span>
+                {snapshot?.classRecord.my_role && <span>· {snapshot.classRecord.my_role}</span>}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <ConnectionChip status={realtimeStatus} staleTime={clock.isStale} />
+            <button
+              type="button"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border"
+              style={{ borderColor: 'var(--cp-border)' }}
+              aria-label={`Switch to ${theme === 'dark' ? 'Paper light' : 'Ink dark'} theme`}
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Banners */}
+      <div className="mx-auto w-full max-w-3xl px-4 pt-3 space-y-2">
+        {createdBanner && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-sm" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
+            <span>
+              Class ready! Share join code: <strong className="font-mono tracking-widest">{createdBanner}</strong>
+            </span>
+            <button type="button" onClick={() => setCreatedBanner(null)} className="text-xs font-bold underline">Dismiss</button>
+          </div>
+        )}
+        {snapshot?.classRecord.is_showcase && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg p-3 text-xs" style={{ background: 'var(--cp-gold-soft)' }}>
+            <span>
+              <strong>{isLocalPreview ? 'Preview showcase:' : 'Showcase demo (read-only):'}</strong>{' '}
+              {isLocalPreview
+                ? 'Enable anonymous sign-ins in Supabase Dashboard for live cloud sync.'
+                : 'Make it yours to edit a private 24h sandbox.'}
+            </span>
+            <button type="button" onClick={handleCloneSandbox} className="font-bold underline" style={{ color: 'var(--cp-copper-strong)' }}>
+              {t('makeItYours')}
+            </button>
+          </div>
+        )}
+        {snapshot?.classRecord.archived_at && (
+          <div className="rounded-lg p-3 text-xs font-semibold" style={{ background: 'var(--cp-surface-alt)', color: 'var(--cp-muted)' }}>
+            This class session is archived (read-only).
+          </div>
+        )}
+      </div>
+
+      {/* Main Content Area */}
+      <main id="main-content" className="mx-auto w-full max-w-3xl flex-1 px-4 py-4">
+        {loadingClass && !snapshot ? (
+          <div className="space-y-3" aria-busy="true">
+            <div className="cp-skeleton h-28 w-full" />
+            <div className="cp-skeleton h-16 w-full" />
+            <div className="cp-skeleton h-16 w-full" />
+          </div>
+        ) : loadError && !snapshot ? (
+          <div className="cp-card p-6 text-center space-y-3">
+            <p className="font-semibold" style={{ color: 'var(--cp-danger)' }}>{loadError}</p>
+            <div className="flex justify-center gap-2">
+              <button type="button" onClick={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')} className="cp-btn cp-btn-primary">
+                Join a class
+              </button>
+              <button type="button" onClick={() => navigate({ name: 'landing' }, '/')} className="cp-btn cp-btn-secondary">
+                Home
+              </button>
+            </div>
+          </div>
+        ) : snapshot ? (
+          <>
+            {tab === 'home' && (
+              <HomeTab
+                snapshot={snapshot}
+                clock={clock}
+                canEdit={canEdit && !readOnly}
+                onOpenTimetable={() => setTab('timetable')}
+                onOpenRadar={() => setTab('radar')}
+                onOpenNotes={() => setTab('notes')}
+                onOpenDigest={() => setTab('digest')}
+                onCloneSandbox={handleCloneSandbox}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'timetable' && (
+              <TimetableTab
+                snapshot={snapshot}
+                clock={clock}
+                userId={userId}
+                canEdit={canEdit}
+                readOnly={readOnly}
+                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'radar' && (
+              <RadarTab
+                snapshot={snapshot}
+                clock={clock}
+                userId={userId}
+                canModerate={canEdit}
+                readOnly={readOnly}
+                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'notes' && (
+              <NotesNoticesTab
+                snapshot={snapshot}
+                userId={userId}
+                canEdit={canEdit}
+                readOnly={readOnly}
+                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'board' && (
+              <BoardTab
+                snapshot={snapshot}
+                userId={userId}
+                canEdit={canEdit}
+                readOnly={readOnly}
+                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'quiz' && (
+              <QuizTab
+                snapshot={snapshot}
+                userId={userId}
+                canModerate={canEdit}
+                readOnly={readOnly}
+                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                onToast={showToast}
+              />
+            )}
+            {tab === 'digest' && (
+              <DigestTab snapshot={snapshot} clock={clock} onToast={showToast} />
+            )}
+            {tab === 'settings' && (
+              <SettingsTab
+                snapshot={snapshot}
+                userId={userId}
+                userEmail={userEmail}
+                realtimeStatus={realtimeStatus}
+                theme={theme}
+                onSetTheme={setTheme}
+                textScale={textScale}
+                onSetTextScale={setTextScale}
+                dataSaverOverride={dataSaverPref}
+                onSetDataSaverOverride={setDataSaverPref}
+                savedProfiles={savedProfiles}
+                onOpenPoster={(code) => {
+                  setPosterCode(code);
+                  navigate({ name: 'poster', classId: snapshot.classRecord.id, code }, `/poster/${snapshot.classRecord.id}${code ? `?code=${code}` : ''}`);
+                }}
+                onOpenTeacher={() => navigate({ name: 'teacher', classId: snapshot.classRecord.id }, `/teacher/${snapshot.classRecord.id}`)}
+                onOpenPrivacy={() => navigate({ name: 'privacy' }, '/privacy')}
+                onOpenFeedback={() => setShowFeedback(true)}
+                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                onSwitchProfile={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
+                onToast={showToast}
+              />
+            )}
+          </>
+        ) : null}
+      </main>
+
+      {/* Bottom Navigation Bar — max 5 slots (thumb zone) */}
+      <nav
+        className="no-print fixed bottom-0 left-0 right-0 z-30 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5"
+        style={{ background: 'var(--cp-surface)', borderColor: 'var(--cp-border)' }}
+        aria-label="Class navigation"
+      >
+        <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className="flex min-h-[48px] flex-col items-center justify-center rounded-lg text-[11px] font-semibold transition"
+                style={{
+                  color: active ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
+                  background: active ? 'var(--cp-gold-soft)' : 'transparent',
+                }}
+                aria-current={active ? 'page' : undefined}
+              >
+                <Icon className="mb-0.5 h-5 w-5" aria-hidden="true" />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setShowMoreSheet(true)}
+            className="flex min-h-[48px] flex-col items-center justify-center rounded-lg text-[11px] font-semibold transition"
+            style={{
+              color: ['board', 'quiz', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
+              background: ['board', 'quiz', 'digest', 'settings'].includes(tab) ? 'var(--cp-gold-soft)' : 'transparent',
+            }}
+          >
+            <LayoutGrid className="mb-0.5 h-5 w-5" aria-hidden="true" />
+            <span>{t('navMore')}</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* More Sheet */}
+      <ModalSheet open={showMoreSheet} title="More tools" onClose={() => setShowMoreSheet(false)}>
+        <div className="grid grid-cols-2 gap-3">
+          {([
+            { id: 'board', label: 'Board', desc: 'Exams, opportunities & drives', icon: LayoutGrid },
+            { id: 'quiz', label: 'Quiz Lab', desc: 'Self-check MCQs', icon: FlaskConical },
+            { id: 'digest', label: 'Digest', desc: 'Tomorrow for WhatsApp', icon: Send },
+            { id: 'settings', label: 'Settings', desc: 'Code, QR, access & theme', icon: Settings },
+          ] as const).map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setTab(item.id);
+                  setShowMoreSheet(false);
+                }}
+                className="cp-card flex flex-col items-start gap-1.5 p-4 text-left hover:opacity-95"
+              >
+                <Icon className="h-5 w-5" style={{ color: 'var(--cp-copper-strong)' }} />
+                <span className="font-bold">{item.label}</span>
+                <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>{item.desc}</span>
+              </button>
+            );
+          })}
+        </div>
+      </ModalSheet>
+
+      <FeedbackSheet
+        open={showFeedback}
+        onClose={() => setShowFeedback(false)}
+        classId={snapshot?.classRecord.id ?? null}
+        userId={userId}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 rounded-lg px-4 py-3 text-center text-sm font-semibold shadow-lg"
+          style={{ background: 'var(--cp-ink)', color: 'var(--cp-bg)' }}
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

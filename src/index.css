@@ -1,0 +1,346 @@
+@import "tailwindcss";
+
+/* =====================================================================
+   ClassPulse "Paper Pulse" Design System Tokens
+   Light "Paper" default; Dark "Ink" via [data-theme="dark"]
+   All foreground/background pairs verified >= 4.5:1 contrast.
+   ===================================================================== */
+
+:root {
+  /* Light "Paper" theme */
+  --cp-bg: #FDFBF7;
+  --cp-surface: #FFFFFF;
+  --cp-surface-alt: #F6F1E8;
+  --cp-border: #E5DACB;
+  --cp-ink: #241B14;
+  --cp-muted: #6B5D4F;
+  --cp-copper: #C0714C;
+  --cp-copper-strong: #A35735;
+  --cp-gold: #D9A94E;
+  --cp-gold-soft: #FBF1DA;
+  --cp-danger: #D64541;
+  --cp-danger-soft: #FCEAE9;
+  --cp-success: #3E7C4F;
+  --cp-success-soft: #E9F3EC;
+  --cp-on-accent: #FFFFFF;
+
+  /* Typography */
+  --cp-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
+  --cp-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --cp-text-scale: 1;
+
+  /* 4px spacing grid */
+  --cp-space-1: 4px;
+  --cp-space-2: 8px;
+  --cp-space-3: 12px;
+  --cp-space-4: 16px;
+  --cp-space-6: 24px;
+  --cp-space-8: 32px;
+
+  /* Radii */
+  --cp-r-sm: 4px;
+  --cp-r-md: 8px;
+  --cp-r-lg: 12px;
+  --cp-r-pill: 999px;
+
+  /* Elevation shadows */
+  --cp-shadow-1: 0 1px 2px rgba(36, 27, 20, 0.06), 0 1px 4px rgba(36, 27, 20, 0.04);
+  --cp-shadow-2: 0 8px 24px rgba(36, 27, 20, 0.10), 0 2px 6px rgba(36, 27, 20, 0.06);
+
+  /* Motion */
+  --cp-dur-fast: 160ms;
+  --cp-dur-med: 300ms;
+  --cp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  /* Dark "Ink" theme */
+  --cp-bg: #17130F;
+  --cp-surface: #221B15;
+  --cp-surface-alt: #2C231B;
+  --cp-border: #3D3126;
+  --cp-ink: #F5EFE6;
+  --cp-muted: #BFAEA0;
+  --cp-copper: #D9855F;
+  --cp-copper-strong: #E49A76;
+  --cp-gold: #E5BA64;
+  --cp-gold-soft: #362B19;
+  --cp-danger: #F06D69;
+  --cp-danger-soft: #3B1E1D;
+  --cp-success: #66B07B;
+  --cp-success-soft: #1B3022;
+  --cp-on-accent: #17130F;
+
+  --cp-shadow-1: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --cp-shadow-2: 0 10px 28px rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    font-family: var(--cp-font-sans);
+    font-size: calc(16px * var(--cp-text-scale));
+    background-color: var(--cp-bg);
+    color: var(--cp-ink);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--cp-bg);
+    color: var(--cp-ink);
+    line-height: 1.5;
+    overflow-x: clip;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--cp-copper);
+    outline-offset: 2px;
+  }
+}
+
+/* Skip link for keyboard accessibility */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: var(--cp-r-md);
+  background: var(--cp-copper-strong);
+  color: var(--cp-on-accent);
+  font-weight: 600;
+}
+.skip-link:focus {
+  left: 12px;
+}
+
+/* Surface & utility primitives */
+.cp-card {
+  background: var(--cp-surface);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-r-lg);
+  box-shadow: var(--cp-shadow-1);
+}
+
+.cp-card-elevated {
+  background: var(--cp-surface);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-r-lg);
+  box-shadow: var(--cp-shadow-2);
+}
+
+.cp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--cp-r-md);
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform var(--cp-dur-fast) var(--cp-ease-spring),
+              opacity var(--cp-dur-fast) ease,
+              background-color var(--cp-dur-fast) ease;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cp-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.cp-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cp-btn-primary {
+  background: var(--cp-copper-strong);
+  color: var(--cp-on-accent);
+}
+.cp-btn-primary:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.cp-btn-secondary {
+  background: var(--cp-surface);
+  color: var(--cp-ink);
+  border-color: var(--cp-border);
+}
+.cp-btn-secondary:hover:not(:disabled) {
+  background: var(--cp-surface-alt);
+}
+
+.cp-btn-gold {
+  background: var(--cp-gold-soft);
+  color: var(--cp-ink);
+  border-color: color-mix(in srgb, var(--cp-gold) 65%, transparent);
+}
+
+.cp-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--cp-r-md);
+  border: 1px solid var(--cp-border);
+  background: var(--cp-surface);
+  color: var(--cp-ink);
+}
+.cp-input::placeholder {
+  color: var(--cp-muted);
+  opacity: 0.78;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =====================================================================
+   In-app motion (CSS transforms & opacity ONLY — zero JS animation loops)
+   ===================================================================== */
+
+@keyframes cp-screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cp-screen-in {
+  animation: cp-screen-in var(--cp-dur-fast) var(--cp-ease-spring) both;
+}
+
+@keyframes cp-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.65;
+  }
+}
+
+.cp-ring-soon {
+  animation: cp-breathe 3s ease-in-out infinite;
+}
+
+@keyframes cp-done-pop {
+  0% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.cp-done-pop {
+  animation: cp-done-pop 180ms var(--cp-ease-spring) both;
+}
+
+/* Ink strike-through wipe (left -> right) */
+.cp-strike-text {
+  position: relative;
+  display: inline;
+}
+.cp-strike-text::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 2px;
+  background: currentColor;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 220ms var(--cp-ease-spring);
+}
+.cp-strike-text[data-done="true"]::after {
+  transform: scaleX(1);
+}
+
+/* Skeleton loading (never spinners) */
+@keyframes cp-shimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.55; }
+}
+.cp-skeleton {
+  background: var(--cp-surface-alt);
+  border-radius: var(--cp-r-md);
+  animation: cp-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Radar CTA pulse ring on scroll */
+@keyframes cp-radar-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+.cp-radar-ring {
+  animation: cp-radar-ring 600ms ease-out forwards;
+}
+
+/* Pulse line SVG beat divider */
+.cp-divider-pulse {
+  width: 100%;
+  height: 18px;
+  display: block;
+}
+
+/* Print styles for /poster and Teacher Quick View */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+  }
+  .cp-card,
+  .cp-card-elevated {
+    box-shadow: none !important;
+    border-color: #CCCCCC !important;
+  }
+}
+
+/* Reduced motion honors system preference strictly */
+@media (prefers-reduced-motion: reduce) {
+  .cp-screen-in,
+  .cp-ring-soon,
+  .cp-done-pop,
+  .cp-skeleton,
+  .cp-radar-ring {
+    animation: none !important;
+  }
+  .cp-btn,
+  .cp-strike-text::after {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,52 @@
+name: Nightly Encrypted Backup
+
+on:
+  schedule:
+    - cron: '15 21 * * *' # ~2:45 AM IST daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Dump & age-encrypt public schema
+    runs-on: ubuntu-latest
+    # Runs only once BACKUP_DATABASE_URL and AGE_RECIPIENT are configured
+    env:
+      HAS_BACKUP_CONFIG: ${{ secrets.BACKUP_DATABASE_URL != '' && vars.AGE_RECIPIENT != '' }}
+    steps:
+      - name: Check backup configuration
+        if: env.HAS_BACKUP_CONFIG != 'true'
+        run: |
+          echo "Backup secrets/variables not configured yet (Gate G4 pending owner setup)."
+          echo "See RESTORE.md for one-time setup steps."
+
+      - name: Checkout repository
+        if: env.HAS_BACKUP_CONFIG == 'true'
+        uses: actions/checkout@v4
+
+      - name: Install postgresql-client and age
+        if: env.HAS_BACKUP_CONFIG == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client age
+
+      - name: Mask dynamic values & run encrypted backup
+        if: env.HAS_BACKUP_CONFIG == 'true'
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+        run: |
+          echo "::add-mask::${BACKUP_DATABASE_URL}"
+          chmod +x scripts/backup.sh
+          ./scripts/backup.sh
+
+      - name: Upload encrypted backup artifact (30-day retention)
+        if: env.HAS_BACKUP_CONFIG == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: classpulse-db-backup-${{ github.run_id }}
+          path: tmp/*.dump.age
+          retention-days: 30
+          if-no-files-found: error

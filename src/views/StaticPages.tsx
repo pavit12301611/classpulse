@@ -1,0 +1,180 @@
+import { ArrowLeft } from 'lucide-react';
+import { useState } from 'react';
+import { ModalSheet } from '../components/Sheets';
+import { submitFeedback } from '../lib/api';
+import { useI18n } from '../lib/i18n';
+
+export function PrivacyView({ onBack }: { onBack: () => void }) {
+  const { lang, setLang } = useI18n();
+  const hi = lang === 'hi';
+
+  return (
+    <main id="main-content" className="cp-screen-in mx-auto min-h-dvh w-full max-w-2xl px-4 py-6">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <button type="button" onClick={onBack} className="cp-btn cp-btn-secondary min-h-[40px] px-3 text-sm">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {hi ? 'वापस' : 'Back'}
+        </button>
+        <button type="button" onClick={() => setLang(hi ? 'en' : 'hi')} className="cp-btn cp-btn-secondary min-h-[40px] px-3 text-sm">
+          {hi ? 'English' : 'हिन्दी'}
+        </button>
+      </div>
+
+      <article className="cp-card space-y-5 p-6 text-sm leading-relaxed">
+        <h1 className="text-2xl font-bold tracking-tight">
+          {hi ? 'गोपनीयता नीति (DPDP Act 2023)' : 'Privacy Policy (DPDP Act 2023 posture)'}
+        </h1>
+        <p>
+          {hi
+            ? 'ClassPulse कम से कम व्यक्तिगत डेटा लेता है — "ज़ीरो डेटा" का झूठा दावा नहीं।'
+            : 'ClassPulse collects minimum personal data by design (we do not falsely claim "zero data").'}
+        </p>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-bold">{hi ? 'हम क्या लेते हैं' : 'What we collect'}</h2>
+          <ul className="list-disc space-y-1 pl-5">
+            <li><strong>{hi ? 'ज़रूरी:' : 'Required:'}</strong> {hi ? 'निकनेम + इमोजी अवतार + एक गुमनाम यूज़र आईडी।' : 'Nickname + emoji avatar + an internal anonymous user id.'}</li>
+            <li><strong>{hi ? 'वैकल्पिक:' : 'Optional:'}</strong> {hi ? 'ईमेल (सिर्फ तभी जब आप एक्सेस सेव करें)।' : 'Email address (only if you choose to save your access).'}</li>
+            <li><strong>{hi ? 'क्लास कंटेंट:' : 'Generated:'}</strong> {hi ? 'अपलोड किए गए नोट्स, नोटिस, सुझाव और न्यूनतम एरर लॉग।' : 'Uploaded notes, notices, feedback messages, minimal error telemetry (PII stripped).'}</li>
+            <li><strong>{hi ? 'कभी नहीं लेते:' : 'Never collected:'}</strong> {hi ? 'फ़ोन नंबर, जन्मतिथि/उम्र, विज्ञापन, ट्रैकर, प्रोफ़ाइलिंग या कुकीज़।' : 'Phone numbers, age/birthdate, photos of people, trackers, ads, profiling analytics, or ad cookies.'}</li>
+          </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-bold">{hi ? 'डेटा कब तक रहता है (Retention Table)' : 'Retention Table'}</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b" style={{ borderColor: 'var(--cp-border)' }}>
+                  <th className="py-2 pr-3 font-bold">Data</th>
+                  <th className="py-2 font-bold">Retention</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--cp-border)' }}>
+                <tr><td className="py-2 pr-3">Live class content</td><td className="py-2">Until class is archived</td></tr>
+                <tr><td className="py-2 pr-3">Archived classes</td><td className="py-2">Browsable indefinitely (read-only); uploaded media purged 30 days after archiving</td></tr>
+                <tr><td className="py-2 pr-3">Personal demo sandboxes</td><td className="py-2">24 hours</td></tr>
+                <tr><td className="py-2 pr-3">Encrypted DB backups</td><td className="py-2">30 days (database-only; Storage media is not backed up in v1)</td></tr>
+                <tr><td className="py-2 pr-3">Feedback rows</td><td className="py-2">Deleted 90 days after creation</td></tr>
+                <tr><td className="py-2 pr-3">Error telemetry</td><td className="py-2">No note text, nicknames, emails, or URL params</td></tr>
+                <tr><td className="py-2 pr-3">Optional auth email</td><td className="py-2">Deleted manually on request via contact email</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="space-y-1">
+          <h2 className="text-base font-bold">{hi ? 'डेटा हटवाने के लिए संपर्क' : 'Deletion requests & contact'}</h2>
+          <p style={{ color: 'var(--cp-muted)' }}>
+            {hi
+              ? 'अपने ईमेल या क्लास डेटा को हटवाने के लिए GitHub repo issues या maintainer ईमेल (pavitsingh1611@gmail.com) पर लिखें — हम मैनुअली प्रोसेस करते हैं, कोई ऑटोमेटेड ईमेल बॉट नहीं।'
+              : 'Write to pavitsingh1611@gmail.com to delete an optional saved email or request creator-orphan recovery. Requests are handled manually by the student maintainer (no automated email sending).'}
+          </p>
+        </section>
+      </article>
+    </main>
+  );
+}
+
+export function TermsView({ onBack }: { onBack: () => void }) {
+  return (
+    <main id="main-content" className="cp-screen-in mx-auto min-h-dvh w-full max-w-2xl px-4 py-6">
+      <button type="button" onClick={onBack} className="cp-btn cp-btn-secondary mb-4 min-h-[40px] px-3 text-sm">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+      </button>
+      <article className="cp-card space-y-4 p-6 text-sm leading-relaxed">
+        <h1 className="text-2xl font-bold tracking-tight">Terms of Use</h1>
+        <p>ClassPulse is a free, open-source (MIT) classroom coordination tool built for students.</p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>Share only schoolwork, timetables, notices, notes, and helpful student/community events.</li>
+          <li>Do not upload illegal, abusive, copyrighted textbooks, or private personal photos.</li>
+          <li>No SVG files or executable HTML are allowed — server-enforced limits protect everyone.</li>
+          <li>Flagged items surface directly to the class creator inside the app.</li>
+          <li>No paid SLA is promised; the project runs on free tiers with self-hosting documented in <code>SELF-HOSTING.md</code>.</li>
+        </ul>
+      </article>
+    </main>
+  );
+}
+
+export function FeedbackSheet({
+  open,
+  onClose,
+  classId,
+  userId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  classId: string | null;
+  userId: string | null;
+}) {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msg.trim()) return;
+    if (!userId) {
+      setStatus('Open a class or try the sandbox first so we can send feedback with your session.');
+      return;
+    }
+    setBusy(true);
+    setStatus(null);
+    try {
+      await submitFeedback(classId, userId, msg);
+      setMsg('');
+      setStatus('Thanks! Your feedback was saved (auto-deleted after 90 days).');
+    } catch {
+      setStatus('Could not send right now — check your connection and retry.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ModalSheet open={open} title="Send feedback" onClose={onClose}>
+      <form onSubmit={send} className="space-y-3">
+        <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+          Found a bug or want something improved? Messages stay private to the maintainer/creator and auto-delete after 90 days.
+        </p>
+        <textarea
+          className="cp-input min-h-[110px]"
+          value={msg}
+          onChange={(e) => setMsg(e.target.value)}
+          placeholder="Write your idea or bug report..."
+          maxLength={2000}
+          required
+        />
+        {status && <p className="text-sm font-medium">{status}</p>}
+        <button type="submit" disabled={busy} className="cp-btn cp-btn-primary w-full">
+          {busy ? 'Sending...' : 'Submit feedback'}
+        </button>
+      </form>
+    </ModalSheet>
+  );
+}
+
+export function ChangelogSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <ModalSheet open={open} title="What's new" onClose={onClose}>
+      <ul className="space-y-3 text-sm">
+        <li className="border-b pb-3" style={{ borderColor: 'var(--cp-border)' }}>
+          <strong className="block">Dec 19, 2026 — Core MVP launch build</strong>
+          <span style={{ color: 'var(--cp-muted)' }}>
+            Supabase ap-south-1 schema (21 RLS tables), recovery-code migration prototype verified (Gate a),
+            two-user RLS harness verified (Gate b, caught & fixed code column leak), Paper Pulse UI,
+            live timetable + overrides, deadline radar, notices with Read Aloud, notes with Enhance filter,
+            Board (exam/opportunity/community), Quiz Lab, WhatsApp digest, .ics calendar export, printable poster & Teacher quick view.
+          </span>
+        </li>
+        <li>
+          <strong className="block">Gated features held back honestly</strong>
+          <span style={{ color: 'var(--cp-muted)' }}>
+            Live encrypted backup drill (G4), offline write queue (G3), ClassBrain AI doubt bot (G6),
+            Focus Together (G7), and Anonymous Doubt Box (G8) stay disabled until their gates pass.
+          </span>
+        </li>
+      </ul>
+    </ModalSheet>
+  );
+}
