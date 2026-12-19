@@ -4,7 +4,7 @@ import { getSupabase } from './supabase';
 const OTP_RATE_KEY = 'cp.v1.otpTimestamps';
 const MAX_OTP_PER_HOUR = 3;
 
-export type OAuthProvider = 'google' | 'apple';
+export type OAuthProvider = 'google';
 
 export function getOtpQuotaRemaining(): number {
   const raw = safeGetLocal(OTP_RATE_KEY);
@@ -106,8 +106,7 @@ export async function verifyEmailSignInOtp(email: string, token: string): Promis
 }
 
 /**
- * Direct OAuth Sign-In (Google or Apple).
- * Note: requires provider toggle + OAuth credentials inside Supabase Dashboard.
+ * Direct OAuth Sign-In (Google enabled in Supabase).
  */
 export async function signInWithOAuthProvider(provider: OAuthProvider): Promise<{ ok: true } | { error: string }> {
   const sb = getSupabase();
@@ -186,7 +185,7 @@ export async function verifyRecoverEmailOtp(email: string, token: string): Promi
 }
 
 /**
- * Link Google or Apple identity to an existing anonymous session (Manual Linking ON).
+ * Link Google identity to an existing anonymous session (Manual Linking ON).
  */
 export async function linkOAuthIdentity(provider: OAuthProvider): Promise<{ ok: true } | { error: string }> {
   const sb = getSupabase();

@@ -4,7 +4,7 @@ import { formatTimeShort } from '../lib/time';
 import type { ClassSnapshot } from '../types';
 import { ModalSheet } from './Sheets';
 
-export type JumpTab = 'home' | 'timetable' | 'radar' | 'notes' | 'board' | 'quiz' | 'focus' | 'digest' | 'settings';
+export type JumpTab = 'home' | 'timetable' | 'radar' | 'bag' | 'notes' | 'board' | 'quiz' | 'focus' | 'digest' | 'settings';
 
 interface SearchHit {
   id: string;

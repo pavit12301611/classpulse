@@ -10,6 +10,7 @@ import {
 import { detectMimeFromMagicBytes } from '../src/lib/compress';
 import { buildTimetableIcs } from '../src/lib/ics';
 import { buildMcqsFromCards, extractCardsFromNoteText } from '../src/lib/noteToCards';
+import { buildAbsentCatchUpPacket, buildBagChecklist, buildSevenDayCrunch } from '../src/lib/studentTools';
 import { encodeQrMatrix } from '../src/lib/qr';
 import {
   createServerClock,
@@ -180,5 +181,109 @@ describe('file magic bytes, ICS export & QR encoder', () => {
     const mcqs = buildMcqsFromCards(cards);
     expect(mcqs.length).toBe(3);
     expect(mcqs[0]!.options[mcqs[0]!.correctIdx]).toBe('V = I * R');
+  });
+
+  it('builds Smart Bag Packer items including lab gear & due homework', () => {
+    const items = buildBagChecklist(
+      [
+        { start_time: '08:00', end_time: '08:45', subject: 'Physics Lab', teacher: 'Mr. Rao', room: 'Lab 1', overrideKind: 'substitution', flagged: false, sourcePeriodId: 'p1' },
+        { start_time: '08:50', end_time: '09:35', subject: 'Maths', teacher: 'Ms. Verma', room: '12', overrideKind: null, flagged: false, sourcePeriodId: 'p2' },
+        { start_time: '09:40', end_time: '10:25', subject: 'PE', teacher: 'Coach', room: 'Ground', overrideKind: null, flagged: false, sourcePeriodId: 'p3' },
+      ],
+      [
+        {
+          id: 'hw1',
+          class_id: 'c1',
+          created_by: 'u1',
+          subject: 'Physics',
+          title: 'Ray Diagram Sheet',
+          details: null,
+          due_at: '2026-12-20T03:00:00Z',
+          created_at: '2026-12-19T03:00:00Z',
+          updated_at: '2026-12-19T03:00:00Z',
+        },
+      ],
+      null,
+    );
+    const labels = items.map((i) => i.label.toLowerCase());
+    expect(labels.some((l) => l.includes('lab coat'))).toBe(true);
+    expect(labels.some((l) => l.includes('geometry box'))).toBe(true);
+    expect(labels.some((l) => l.includes('pt / sports uniform'))).toBe(true);
+    expect(labels.some((l) => l.includes('ray diagram sheet'))).toBe(true);
+  });
+
+  it('aggregates Absent Catch-Up Packet and detects 7-day crunch cluster', () => {
+    const nowMs = Date.parse('2026-12-19T06:00:00Z');
+    const hw = [
+      {
+        id: 'hw-1',
+        class_id: 'c1',
+        created_by: 'u1',
+        subject: 'Physics',
+        title: 'Circuit Numericals',
+        details: null,
+        due_at: '2026-12-22T06:00:00Z',
+        created_at: '2026-12-18T06:00:00Z',
+        updated_at: '2026-12-18T06:00:00Z',
+      },
+      {
+        id: 'hw-2',
+        class_id: 'c1',
+        created_by: 'u1',
+        subject: 'Maths',
+        title: 'Ex 8.4',
+        details: null,
+        due_at: '2026-12-22T08:00:00Z',
+        created_at: '2026-12-18T07:00:00Z',
+        updated_at: '2026-12-18T07:00:00Z',
+      },
+    ];
+    const packet = buildAbsentCatchUpPacket(
+      ['2026-12-18'],
+      [],
+      [],
+      hw,
+      [],
+      [
+        {
+          id: 'n1',
+          class_id: 'c1',
+          created_by: 'u1',
+          title: 'Lab file check',
+          body: 'Bring signed file Monday.',
+          pinned: true,
+          link_url: null,
+          flagged: false,
+          created_at: '2026-12-18T08:00:00Z',
+          updated_at: '2026-12-18T08:00:00Z',
+        },
+      ],
+    );
+    expect(packet.checklist.length).toBe(3);
+
+    const crunch = buildSevenDayCrunch(
+      hw,
+      new Set(),
+      [
+        {
+          id: 'ev1',
+          class_id: 'c1',
+          created_by: 'u1',
+          kind: 'exam',
+          title: 'Physics Unit Test',
+          details: null,
+          occurs_on: '2026-12-22',
+          remind_on: null,
+          link_url: null,
+          updated_at: '2026-12-19T06:00:00Z',
+        },
+      ],
+      nowMs,
+    );
+    expect(crunch.days.length).toBe(7);
+    const dec22 = crunch.days.find((d) => d.date === '2026-12-22');
+    expect(dec22?.level).toBe('heavy');
+    expect(dec22?.score).toBe(4);
+    expect(crunch.nudge).toContain('Crunch alert');
   });
 });
