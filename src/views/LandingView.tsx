@@ -539,7 +539,7 @@ export function LandingView({
               </span>
               <h2 className="text-xl font-black tracking-tight sm:text-2xl">Zero noise. Actually safe.</h2>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--cp-muted)' }}>
-                No follower counts, no random DMs, no scrolling traps. Doubt box hides names from classmates while teachers moderate flagged posts.
+                No follower counts, no random 1:1 DMs, no scrolling traps. Group discussions live in topic channels with Quiet Mode for exam focus, and the Doubt Box hides names from classmates while teachers moderate flagged posts.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">

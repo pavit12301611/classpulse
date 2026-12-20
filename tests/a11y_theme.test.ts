@@ -330,5 +330,13 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     const focus = readFileSync(resolve('src/components/class/FocusTab.tsx'), 'utf8');
     expect(focus).toContain('1-Minute Calm Breath Reset');
     expect(focus).toContain('Just 10m');
+
+    const doubtsSql = readFileSync(resolve('supabase/migrations/20261219190000_doubts_and_tasks.sql'), 'utf8');
+    expect(doubtsSql).not.toContain('is_class_archived');
+    expect(doubtsSql).toContain('is_class_writable(class_id)');
+
+    const ci = readFileSync(resolve('.github/workflows/ci.yml'), 'utf8');
+    expect(ci).toContain('npx playwright install --with-deps chromium');
+    expect(ci).toContain('npm run test:e2e');
   });
 });
