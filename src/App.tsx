@@ -180,6 +180,7 @@ export function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute());
   const [tab, setTab] = useState<JumpTab>('home');
   const [userId, setUserId] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(() => !getSupabase());
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [authProvider, setAuthProvider] = useState<string | null>(null);
   const [authBanner, setAuthBanner] = useState<string | null>(null);
@@ -384,9 +385,15 @@ export function App() {
 
   // Passive auth listener (NEVER creates anon user automatically!)
   // Shows unmistakable confirmation after Google OAuth / Email sign-in & strips ?code= from URL.
+  // Tracks `authReady` so App Mode & direct /c/:id loads wait for session hydration before
+  // ever considering /fix-access.
   useEffect(() => {
     const sb = getSupabase();
-    if (!sb) return;
+    if (!sb) {
+      setAuthReady(true);
+      return;
+    }
+    let cancelled = false;
     const initialParams = new URLSearchParams(window.location.search);
     const hadOAuthCallback = initialParams.has('code') || window.location.hash.includes('access_token=');
     const oauthErr = initialParams.get('error_description') || initialParams.get('error');
@@ -419,26 +426,35 @@ export function App() {
     };
 
     let notifiedEmail: string | null = null;
-    void sb.auth.getSession().then(({ data }) => {
-      const u = data.session?.user;
-      if (u) {
-        setUserId(u.id);
-        setUserEmail(u.email ?? null);
-        setAuthProvider(extractProvider(u));
-        if (hadOAuthCallback && u.email && notifiedEmail !== u.email) {
-          notifiedEmail = u.email;
-          setShowAuth(false);
-          setAuthBanner(`Signed in as ${u.email}`);
-          showToast(`Signed in as ${u.email}!`);
-          stripOAuthParams();
+    void sb.auth
+      .getSession()
+      .then(({ data }) => {
+        if (cancelled) return;
+        const u = data.session?.user;
+        if (u) {
+          setUserId(u.id);
+          setUserEmail(u.email ?? null);
+          setAuthProvider(extractProvider(u));
+          if (hadOAuthCallback && u.email && notifiedEmail !== u.email) {
+            notifiedEmail = u.email;
+            setShowAuth(false);
+            setAuthBanner(`Signed in as ${u.email}`);
+            showToast(`Signed in as ${u.email}!`);
+            stripOAuthParams();
+          }
         }
-      }
-    });
+        setAuthReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setAuthReady(true);
+      });
     const { data } = sb.auth.onAuthStateChange((ev, session) => {
+      if (cancelled) return;
       const u = session?.user ?? null;
       setUserId(u?.id ?? null);
       setUserEmail(u?.email ?? null);
       setAuthProvider(extractProvider(u));
+      setAuthReady(true);
       if (ev === 'SIGNED_IN' && u?.email) {
         if (hadOAuthCallback || notifiedEmail !== u.email) {
           notifiedEmail = u.email;
@@ -452,7 +468,10 @@ export function App() {
         setAuthBanner(null);
       }
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      data.subscription.unsubscribe();
+    };
   }, [isAppMode, showToast]);
 
   // Load user's joined classes for the My Classes dashboard on landing
@@ -474,21 +493,30 @@ export function App() {
   }, [route]);
 
   // In App Mode (ClassPulse.apk / standalone PWA), skip marketing homepage and jump
-  // straight into the last active class once Privacy Policy has been accepted.
+  // straight into the last active class once Privacy Policy is accepted AND auth session
+  // hydration has finished (prevents false /fix-access flash while getSession() resolves).
   useEffect(() => {
-    if (!isAppMode || !privacyAccepted || route.name !== 'landing') return;
+    if (!isAppMode || !privacyAccepted || !authReady || route.name !== 'landing') return;
     const savedLast = safeGetLocal(LAST_CLASS_KEY);
     const target = savedLast || savedProfiles[0]?.lastClassId || myClasses[0]?.id;
-    if (target) {
+    if (!target) return;
+    if (userId || target === SHOWCASE_CLASS_ID) {
       navigate({ name: 'class', classId: target }, `/c/${target}`);
     }
-  }, [isAppMode, privacyAccepted, route.name, savedProfiles, myClasses, navigate]);
+  }, [isAppMode, privacyAccepted, authReady, route.name, userId, savedProfiles, myClasses, navigate]);
 
   // Load class snapshot with offline cache fallback + epoch guard
   const refreshClass = useCallback(
     async (classId: string, activeUserId: string | null) => {
       const myEpoch = captureEpoch();
       if (isLocalPreview && classId === SHOWCASE_CLASS_ID) return;
+
+      // Wait for initial Supabase session restoration before checking anon cache or
+      // redirecting to /fix-access (avoids false "session not active" bounce on cold open).
+      if (!authReady && !activeUserId && classId !== SHOWCASE_CLASS_ID) {
+        setLoadingClass(true);
+        return;
+      }
 
       if (!online) {
         const cached = await readCachedClassSnapshot(activeUserId ?? 'anon', classId);
@@ -513,8 +541,10 @@ export function App() {
           setSnapshot(buildShowcasePreviewSnapshot());
           setIsLocalPreview(true);
           setRealtimeStatus('readonly');
+          setLoadingClass(false);
           return;
         }
+        setLoadingClass(false);
         navigate({ name: 'fix-access', reason: 'Your saved session is not active on this browser.' }, '/fix-access');
         return;
       }
@@ -544,7 +574,7 @@ export function App() {
         if (isEpochCurrent(myEpoch)) setLoadingClass(false);
       }
     },
-    [online, isLocalPreview, navigate, showToast],
+    [online, isLocalPreview, authReady, navigate, showToast],
   );
 
   useEffect(() => {
@@ -761,6 +791,20 @@ export function App() {
   // Top-level route views
   if (route.name === 'landing') {
     if (isAppMode) {
+      // Hold a calm skeleton while the saved session hydrates so we don't flash
+      // AppWelcomeView or prematurely bounce to /fix-access on cold open.
+      if (privacyAccepted && !authReady && safeGetLocal(LAST_CLASS_KEY)) {
+        return (
+          <main id="main-content" className="flex min-h-dvh items-center justify-center p-4">
+            <div className="cp-card w-full max-w-md space-y-3 p-6" aria-busy="true">
+              <div className="cp-skeleton h-8 w-2/3" />
+              <div className="cp-skeleton h-28 w-full" />
+              <div className="cp-skeleton h-10 w-1/2" />
+            </div>
+            {toastEl}
+          </main>
+        );
+      }
       return (
         <>
           <a href="#main-content" className="cp-skip-link">Skip to content</a>

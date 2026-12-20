@@ -52,4 +52,14 @@ test.describe('ClassPulse smoke E2E (zero backend secrets required)', () => {
     await page.goto('/does-not-exist-404-check');
     await expect(page.getByText(/404|not found|couldn.t find/i).first()).toBeVisible();
   });
+
+  test('app mode cold open with stale lastActiveClassId does not falsely bounce to /fix-access', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('cp.v1.appPrivacyAccepted', '1');
+      localStorage.setItem('cp.v1.lastActiveClassId', '00000000-0000-0000-0000-000000000000');
+    });
+    await page.goto('/?app=1');
+    await expect(page).not.toHaveURL(/\/fix-access/);
+    await expect(page.getByRole('button', { name: /Join a class/i }).first()).toBeVisible();
+  });
 });

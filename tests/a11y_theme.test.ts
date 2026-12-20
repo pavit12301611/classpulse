@@ -339,4 +339,12 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(ci).toContain('npx playwright install --with-deps chromium');
     expect(ci).toContain('npm run test:e2e');
   });
+
+  it('waits for authReady before App Mode auto-open or /fix-access redirect (prevents cold-open false bounce)', () => {
+    const app = readFileSync(resolve('src/App.tsx'), 'utf8');
+    expect(app).toContain('const [authReady, setAuthReady] = useState<boolean>(() => !getSupabase());');
+    expect(app).toContain('if (!isAppMode || !privacyAccepted || !authReady || route.name !== \'landing\') return;');
+    expect(app).toContain('if (userId || target === SHOWCASE_CLASS_ID)');
+    expect(app).toContain('if (!authReady && !activeUserId && classId !== SHOWCASE_CLASS_ID)');
+  });
 });
