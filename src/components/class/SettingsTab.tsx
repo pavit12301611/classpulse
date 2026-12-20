@@ -400,6 +400,11 @@ export function SettingsTab({
           <Users className="h-4 w-4" style={{ color: 'var(--cp-copper-strong)' }} />
           Members ({snapshot.members.length})
         </h2>
+        {isCreator && (
+          <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+            Tired of updating solo? Tap <strong>Make teacher</strong> on a class monitor or trusted friend to share updates.
+          </p>
+        )}
         <div className="divide-y" style={{ borderColor: 'var(--cp-border)' }}>
           {snapshot.members.map((m) => (
             <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">

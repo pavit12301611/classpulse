@@ -144,4 +144,20 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(teacher).toContain('Members only');
     expect(teacher).toContain('Protected by class RLS');
   });
+
+  it('ships real Android APK project, signing workflow, and subtle left-side Download app button hidden inside APK', () => {
+    const manifest = readFileSync(resolve('android/app/src/main/AndroidManifest.xml'), 'utf8');
+    expect(manifest).toContain('android:usesCleartextTraffic="false"');
+    expect(manifest).toContain('android:allowBackup="false"');
+
+    const activity = readFileSync(resolve('android/app/src/main/java/app/classpulse/school/MainActivity.java'), 'utf8');
+    expect(activity).toContain('ClassPulseAPK/1.0');
+    expect(activity).toContain('onShowFileChooser');
+    expect(activity).toContain('MIXED_CONTENT_NEVER_ALLOW');
+
+    const landing = readFileSync(resolve('src/views/LandingView.tsx'), 'utf8');
+    expect(landing).toContain('Download app');
+    expect(landing).toContain("includes('ClassPulseAPK')");
+    expect(landing).toContain('releases/latest/download/ClassPulse.apk');
+  });
 });
