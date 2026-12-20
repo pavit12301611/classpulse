@@ -94,4 +94,25 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(sheets).toContain('document.body');
     expect(sheets).toContain('items-center justify-center');
   });
+
+  it('enforces destroy_class & leave_class security invariants in SQL migration and UI', () => {
+    const sql = readFileSync(resolve('supabase/migrations/20261220110000_destroy_and_leave_class.sql'), 'utf8');
+    expect(sql).toContain('security definer');
+    expect(sql).toContain('is_showcase_class(p_class_id)');
+    expect(sql).toContain('is_class_creator(p_class_id)');
+    expect(sql).toContain('revoke all on function public.destroy_class(uuid, text) from public, anon;');
+    expect(sql).toContain('revoke all on function public.leave_class(uuid) from public, anon;');
+
+    const settings = readFileSync(resolve('src/components/class/SettingsTab.tsx'), 'utf8');
+    expect(settings).toContain('destroyClassRpc');
+    expect(settings).toContain('leaveClassRpc');
+    expect(settings).toContain('Destroy class permanently');
+  });
+
+  it('keeps LandingView quick-join code input and zero hardcoded white ink', () => {
+    const landing = readFileSync(resolve('src/views/LandingView.tsx'), 'utf8');
+    expect(landing).toContain('Enter class code');
+    expect(landing).toContain('onJoinWithCode');
+    expect(landing).not.toContain("color: '#fff'");
+  });
 });

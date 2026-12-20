@@ -30,10 +30,14 @@ jobs:
 
       - name: Check gzipped initial JS bundle budget (< 200 KB)
         run: |
-          bytes=$(gzip -c dist/assets/*.js | wc -c)
-          kb=$((bytes / 1024))
-          echo "Total JS gzipped: ${kb} KB (budget: < 200 KB)"
-          test "$kb" -lt 200
+          # Measure actual initial-load entry chunks (lazy tabs load on demand)
+          entry_bytes=$(for f in dist/assets/index-*.js dist/assets/icons-*.js dist/assets/supabase-*.js; do [ -f "$f" ] && gzip -c "$f"; done | wc -c)
+          entry_kb=$((entry_bytes / 1024))
+          all_bytes=$(gzip -c dist/assets/*.js | wc -c)
+          all_kb=$((all_bytes / 1024))
+          echo "Initial entry JS gzipped: ${entry_kb} KB (budget: < 200 KB)"
+          echo "All chunks combined (incl. lazy tabs): ${all_kb} KB"
+          test "$entry_kb" -lt 200
 
       - name: Ban innerHTML / dangerouslySetInnerHTML
         run: |

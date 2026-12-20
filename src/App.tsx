@@ -2,6 +2,7 @@ import {
   Backpack,
   BookOpen,
   CalendarClock,
+  ChevronDown,
   FileText,
   FlaskConical,
   HeartHandshake,
@@ -18,18 +19,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
-import { AbsentCatchUpModal } from './components/class/AbsentCatchUpModal';
-import { BagPackerTab } from './components/class/BagPackerTab';
-import { BoardTab } from './components/class/BoardTab';
-import { DigestTab } from './components/class/DigestTab';
-import { FocusTab } from './components/class/FocusTab';
-import { GroupDoubtsTab } from './components/class/GroupDoubtsTab';
 import { HomeTab } from './components/class/HomeTab';
-import { NotesNoticesTab } from './components/class/NotesNoticesTab';
-import { QuizTab } from './components/class/QuizTab';
-import { RadarTab } from './components/class/RadarTab';
-import { SettingsTab } from './components/class/SettingsTab';
-import { TimetableTab } from './components/class/TimetableTab';
 import { CommandSearch, type JumpTab } from './components/CommandSearch';
 import { ConnectionChip } from './components/ConnectionChip';
 import { ModalSheet } from './components/Sheets';
@@ -47,6 +37,7 @@ import {
   captureEpoch,
   isEpochCurrent,
   listSavedProfiles,
+  removeLocalProfile,
   saveLocalProfile,
   subscribeProfileSwitch,
 } from './lib/profiles';
@@ -65,9 +56,57 @@ import { FixAccessView } from './views/FixAccessView';
 import { JoinCreateView } from './views/JoinView';
 import { LandingView } from './views/LandingView';
 import { ChangelogSheet, FeedbackSheet, PrivacyView, TermsView } from './views/StaticPages';
-import { PosterView, TeacherQuickView } from './views/TeacherPosterViews';
 
+// Lazy-load secondary class tabs & heavy modals so initial load stays ultra-fast on 3G/4G
 const ClassBrainModal = lazy(() => import('./components/class/ClassBrainModal'));
+const AbsentCatchUpModal = lazy(() =>
+  import('./components/class/AbsentCatchUpModal').then((m) => ({ default: m.AbsentCatchUpModal })),
+);
+const BagPackerTab = lazy(() =>
+  import('./components/class/BagPackerTab').then((m) => ({ default: m.BagPackerTab })),
+);
+const BoardTab = lazy(() =>
+  import('./components/class/BoardTab').then((m) => ({ default: m.BoardTab })),
+);
+const DigestTab = lazy(() =>
+  import('./components/class/DigestTab').then((m) => ({ default: m.DigestTab })),
+);
+const FocusTab = lazy(() =>
+  import('./components/class/FocusTab').then((m) => ({ default: m.FocusTab })),
+);
+const GroupDoubtsTab = lazy(() =>
+  import('./components/class/GroupDoubtsTab').then((m) => ({ default: m.GroupDoubtsTab })),
+);
+const NotesNoticesTab = lazy(() =>
+  import('./components/class/NotesNoticesTab').then((m) => ({ default: m.NotesNoticesTab })),
+);
+const QuizTab = lazy(() =>
+  import('./components/class/QuizTab').then((m) => ({ default: m.QuizTab })),
+);
+const RadarTab = lazy(() =>
+  import('./components/class/RadarTab').then((m) => ({ default: m.RadarTab })),
+);
+const SettingsTab = lazy(() =>
+  import('./components/class/SettingsTab').then((m) => ({ default: m.SettingsTab })),
+);
+const TimetableTab = lazy(() =>
+  import('./components/class/TimetableTab').then((m) => ({ default: m.TimetableTab })),
+);
+const TeacherQuickView = lazy(() =>
+  import('./views/TeacherPosterViews').then((m) => ({ default: m.TeacherQuickView })),
+);
+const PosterView = lazy(() =>
+  import('./views/TeacherPosterViews').then((m) => ({ default: m.PosterView })),
+);
+
+function TabFallback() {
+  return (
+    <div className="space-y-3" aria-busy="true">
+      <div className="cp-skeleton h-28 w-full" />
+      <div className="cp-skeleton h-20 w-full" />
+    </div>
+  );
+}
 
 type Route =
   | { name: 'landing' }
@@ -129,6 +168,7 @@ export function App() {
   const [showFeedback, setShowFeedback] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
+  const [showClassSwitcher, setShowClassSwitcher] = useState(false);
 
   // Preferences — default to calm daylight "Warm Study Desk" clay theme for students
   const [theme, setTheme] = useState<ThemeMode>(() => (safeGetLocal('cp_theme_v5') === 'dark' ? 'dark' : 'light'));
@@ -481,6 +521,12 @@ export function App() {
           busyDemo={busyDemo}
           onCreate={() => navigate({ name: 'join', mode: 'create', code: '' }, '/join?mode=create')}
           onJoin={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
+          onJoinWithCode={(code) =>
+            navigate(
+              { name: 'join', mode: 'join', code },
+              `/join?code=${encodeURIComponent(code)}`,
+            )
+          }
           onTryDemo={handleTryDemo}
           onOpenClass={(cid) => {
             setTab('home');
@@ -609,21 +655,25 @@ export function App() {
       );
     }
     return (
-      <PosterView
-        className={fallbackName}
-        joinCode={route.code ?? posterCode}
-        onBack={() => navigate({ name: 'class', classId: route.classId }, `/c/${route.classId}`)}
-      />
+      <Suspense fallback={<TabFallback />}>
+        <PosterView
+          className={fallbackName}
+          joinCode={route.code ?? posterCode}
+          onBack={() => navigate({ name: 'class', classId: route.classId }, `/c/${route.classId}`)}
+        />
+      </Suspense>
     );
   }
 
   if (route.name === 'teacher' && snapshot) {
     return (
-      <TeacherQuickView
-        snapshot={snapshot}
-        clock={clock}
-        onBack={() => navigate({ name: 'class', classId: route.classId }, `/c/${route.classId}`)}
-      />
+      <Suspense fallback={<TabFallback />}>
+        <TeacherQuickView
+          snapshot={snapshot}
+          clock={clock}
+          onBack={() => navigate({ name: 'class', classId: route.classId }, `/c/${route.classId}`)}
+        />
+      </Suspense>
     );
   }
 
@@ -666,9 +716,23 @@ export function App() {
               CP
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-bold leading-tight sm:text-base">
-                {snapshot?.classRecord.name ?? 'Loading class...'}
-              </h1>
+              {myClasses.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowClassSwitcher(true)}
+                  className="flex max-w-full items-center gap-1 rounded-lg px-1 py-0.5 text-left transition hover:bg-black/5"
+                  aria-label="Switch class"
+                >
+                  <h1 className="truncate text-sm font-bold leading-tight sm:text-base">
+                    {snapshot?.classRecord.name ?? 'Loading class...'}
+                  </h1>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                </button>
+              ) : (
+                <h1 className="truncate text-sm font-bold leading-tight sm:text-base">
+                  {snapshot?.classRecord.name ?? 'Loading class...'}
+                </h1>
+              )}
               <div className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--cp-muted)' }}>
                 <span>{snapshot?.classRecord.my_avatar_emoji ?? '🎓'} {snapshot?.classRecord.my_display_name ?? ''}</span>
                 {snapshot?.classRecord.my_role && <span>· {snapshot.classRecord.my_role}</span>}
@@ -785,102 +849,115 @@ export function App() {
                 onToast={showToast}
               />
             )}
-            {tab === 'bag' && (
-              <BagPackerTab snapshot={snapshot} clock={clock} onToast={showToast} />
-            )}
-            {tab === 'timetable' && (
-              <TimetableTab
-                snapshot={snapshot}
-                clock={clock}
-                userId={userId}
-                canEdit={canEdit}
-                readOnly={readOnly}
-                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
-                onToast={showToast}
-              />
-            )}
-            {tab === 'radar' && (
-              <RadarTab
-                snapshot={snapshot}
-                clock={clock}
-                userId={userId}
-                canModerate={canEdit}
-                readOnly={readOnly}
-                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
-                onToast={showToast}
-              />
-            )}
-            {tab === 'notes' && (
-              <NotesNoticesTab
-                snapshot={snapshot}
-                userId={userId}
-                canEdit={canEdit}
-                readOnly={readOnly}
-                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
-                onToast={showToast}
-              />
-            )}
-            {tab === 'board' && (
-              <BoardTab
-                snapshot={snapshot}
-                userId={userId}
-                canEdit={canEdit}
-                readOnly={readOnly}
-                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
-                onToast={showToast}
-              />
-            )}
-            {tab === 'hub' && (
-              <GroupDoubtsTab
-                snapshot={snapshot}
-                clock={clock}
-                userId={userId}
-                canModerate={canEdit}
-                readOnly={readOnly}
-                onToast={showToast}
-              />
-            )}
-            {tab === 'quiz' && (
-              <QuizTab
-                snapshot={snapshot}
-                userId={userId}
-                canModerate={canEdit}
-                readOnly={readOnly}
-                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
-                onToast={showToast}
-              />
-            )}
-            {tab === 'focus' && (
-              <FocusTab snapshot={snapshot} onToast={showToast} />
-            )}
-            {tab === 'digest' && (
-              <DigestTab snapshot={snapshot} clock={clock} onToast={showToast} />
-            )}
-            {tab === 'settings' && (
-              <SettingsTab
-                snapshot={snapshot}
-                userId={userId}
-                userEmail={userEmail}
-                realtimeStatus={realtimeStatus}
-                theme={theme}
-                onSetTheme={setTheme}
-                textScale={textScale}
-                onSetTextScale={setTextScale}
-                dataSaverOverride={dataSaverPref}
-                onSetDataSaverOverride={setDataSaverPref}
-                savedProfiles={savedProfiles}
-                onOpenPoster={(code) => {
-                  setPosterCode(code);
-                  navigate({ name: 'poster', classId: snapshot.classRecord.id, code }, `/poster/${snapshot.classRecord.id}${code ? `?code=${code}` : ''}`);
-                }}
-                onOpenTeacher={() => navigate({ name: 'teacher', classId: snapshot.classRecord.id }, `/teacher/${snapshot.classRecord.id}`)}
-                onOpenPrivacy={() => navigate({ name: 'privacy' }, '/privacy')}
-                onOpenFeedback={() => setShowFeedback(true)}
-                onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
-                onSwitchProfile={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
-                onToast={showToast}
-              />
-            )}
+            <Suspense fallback={<TabFallback />}>
+              {tab === 'bag' && (
+                <BagPackerTab snapshot={snapshot} clock={clock} onToast={showToast} />
+              )}
+              {tab === 'timetable' && (
+                <TimetableTab
+                  snapshot={snapshot}
+                  clock={clock}
+                  userId={userId}
+                  canEdit={canEdit}
+                  readOnly={readOnly}
+                  onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 'radar' && (
+                <RadarTab
+                  snapshot={snapshot}
+                  clock={clock}
+                  userId={userId}
+                  canModerate={canEdit}
+                  readOnly={readOnly}
+                  onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 'notes' && (
+                <NotesNoticesTab
+                  snapshot={snapshot}
+                  userId={userId}
+                  canEdit={canEdit}
+                  readOnly={readOnly}
+                  onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 'board' && (
+                <BoardTab
+                  snapshot={snapshot}
+                  userId={userId}
+                  canEdit={canEdit}
+                  readOnly={readOnly}
+                  onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 'hub' && (
+                <GroupDoubtsTab
+                  snapshot={snapshot}
+                  clock={clock}
+                  userId={userId}
+                  canModerate={canEdit}
+                  readOnly={readOnly}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 'quiz' && (
+                <QuizTab
+                  snapshot={snapshot}
+                  userId={userId}
+                  canModerate={canEdit}
+                  readOnly={readOnly}
+                  onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onToast={showToast}
+                />
+              )}
+              {tab === 'focus' && (
+                <FocusTab snapshot={snapshot} onToast={showToast} />
+              )}
+              {tab === 'digest' && (
+                <DigestTab snapshot={snapshot} clock={clock} onToast={showToast} />
+              )}
+              {tab === 'settings' && (
+                <SettingsTab
+                  snapshot={snapshot}
+                  userId={userId}
+                  userEmail={userEmail}
+                  realtimeStatus={realtimeStatus}
+                  theme={theme}
+                  onSetTheme={setTheme}
+                  textScale={textScale}
+                  onSetTextScale={setTextScale}
+                  dataSaverOverride={dataSaverPref}
+                  onSetDataSaverOverride={setDataSaverPref}
+                  savedProfiles={savedProfiles}
+                  onOpenPoster={(code) => {
+                    setPosterCode(code);
+                    navigate({ name: 'poster', classId: snapshot.classRecord.id, code }, `/poster/${snapshot.classRecord.id}${code ? `?code=${code}` : ''}`);
+                  }}
+                  onOpenTeacher={() => navigate({ name: 'teacher', classId: snapshot.classRecord.id }, `/teacher/${snapshot.classRecord.id}`)}
+                  onOpenPrivacy={() => navigate({ name: 'privacy' }, '/privacy')}
+                  onOpenFeedback={() => setShowFeedback(true)}
+                  onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onSwitchProfile={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
+                  onLeftOrDestroyed={(classId, msg) => {
+                    setMyClasses((prev) => prev.filter((c) => c.id !== classId));
+                    for (const p of listSavedProfiles()) {
+                      if (p.lastClassId === classId) removeLocalProfile(p.id);
+                    }
+                    setSavedProfiles(listSavedProfiles());
+                    setSnapshot(null);
+                    setTab('home');
+                    showToast(msg);
+                    navigate({ name: 'landing' }, '/');
+                  }}
+                  onToast={showToast}
+                />
+              )}
+            </Suspense>
           </>
         ) : null}
       </main>
@@ -995,15 +1072,65 @@ export function App() {
         </div>
       </ModalSheet>
 
-      {snapshot && (
-        <AbsentCatchUpModal
-          open={showAbsent}
-          onClose={() => setShowAbsent(false)}
-          snapshot={snapshot}
-          clock={clock}
-          onToast={showToast}
-        />
+      {snapshot && showAbsent && (
+        <Suspense fallback={null}>
+          <AbsentCatchUpModal
+            open={showAbsent}
+            onClose={() => setShowAbsent(false)}
+            snapshot={snapshot}
+            clock={clock}
+            onToast={showToast}
+          />
+        </Suspense>
       )}
+
+      <ModalSheet open={showClassSwitcher} title="Switch class" onClose={() => setShowClassSwitcher(false)}>
+        <div className="space-y-2">
+          {myClasses.map((c) => {
+            const active = c.id === snapshot?.classRecord.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => {
+                  setShowClassSwitcher(false);
+                  if (!active) {
+                    setTab('home');
+                    navigate({ name: 'class', classId: c.id }, `/c/${c.id}`);
+                  }
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left text-sm transition hover:opacity-90"
+                style={{
+                  borderColor: active ? 'var(--cp-copper-strong)' : 'var(--cp-border)',
+                  background: active ? 'var(--cp-grad-soft)' : 'var(--cp-surface-alt)',
+                }}
+              >
+                <span className="min-w-0">
+                  <strong className="block truncate">{c.name}</strong>
+                  <span className="block text-[11px] uppercase" style={{ color: 'var(--cp-muted)' }}>
+                    {c.my_role ?? 'member'}{c.is_showcase ? ' · demo' : ''}{c.archived_at ? ' · archived' : ''}
+                  </span>
+                </span>
+                {active && (
+                  <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
+                    Active
+                  </span>
+                )}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setShowClassSwitcher(false);
+              navigate({ name: 'join', mode: 'join', code: '' }, '/join');
+            }}
+            className="cp-btn cp-btn-secondary mt-2 w-full text-xs"
+          >
+            + Join or create another class
+          </button>
+        </div>
+      </ModalSheet>
 
       {snapshot && showAi && (
         <Suspense fallback={null}>

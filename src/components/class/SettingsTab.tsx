@@ -5,12 +5,14 @@ import {
   Download,
   Flag,
   KeyRound,
+  LogOut,
   Mail,
   Moon,
   Printer,
   RefreshCw,
   ShieldCheck,
   Sun,
+  Trash2,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -19,7 +21,9 @@ import {
   approveJoinRequestRpc,
   archiveAndCloneSessionRpc,
   createRecoveryCodeRpc,
+  destroyClassRpc,
   getClassJoinCodeRpc,
+  leaveClassRpc,
   resolveContentFlag,
   rotateClassCodeRpc,
   toggleJoinApproval,
@@ -54,6 +58,7 @@ export function SettingsTab({
   onOpenFeedback,
   onRefresh,
   onSwitchProfile,
+  onLeftOrDestroyed,
   onToast,
 }: {
   snapshot: ClassSnapshot;
@@ -73,6 +78,7 @@ export function SettingsTab({
   onOpenFeedback: () => void;
   onRefresh: () => Promise<void>;
   onSwitchProfile: () => void;
+  onLeftOrDestroyed: (classId: string, msg: string) => void;
   onToast: (msg: string) => void;
 }) {
   const { t, lang, setLang } = useI18n();
@@ -87,6 +93,9 @@ export function SettingsTab({
   const [otpSent, setOtpSent] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [showArchiveModal, setShowArchiveModal] = useState(false);
+  const [showDestroyModal, setShowDestroyModal] = useState(false);
+  const [destroyConfirmText, setDestroyConfirmText] = useState('');
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
   const [newSessionName, setNewSessionName] = useState(`${snapshot.classRecord.name} (New Term)`);
   const [busy, setBusy] = useState(false);
 
@@ -491,11 +500,53 @@ export function SettingsTab({
         </div>
 
         {isCreator && !snapshot.classRecord.is_showcase && !snapshot.classRecord.archived_at && (
-          <button type="button" onClick={() => setShowArchiveModal(true)} className="cp-btn cp-btn-secondary mt-2 w-full text-xs" style={{ color: 'var(--cp-danger)' }}>
+          <button type="button" onClick={() => setShowArchiveModal(true)} className="cp-btn cp-btn-secondary mt-2 w-full text-xs">
             <Archive className="h-3.5 w-3.5" /> Archive class &amp; start new session
           </button>
         )}
       </section>
+
+      {/* Danger Zone: Leave or Permanently Destroy Class */}
+      {!snapshot.classRecord.is_showcase && userId && (
+        <section
+          className="cp-card space-y-3 border p-5"
+          style={{
+            borderColor: 'color-mix(in srgb, var(--cp-danger) 40%, var(--cp-border))',
+            background: 'color-mix(in srgb, var(--cp-danger-soft) 55%, var(--cp-surface))',
+          }}
+        >
+          <div>
+            <h2 className="text-base font-bold" style={{ color: 'var(--cp-danger)' }}>Danger Zone</h2>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--cp-muted)' }}>
+              {isCreator
+                ? 'Permanently delete this class and everything inside it — timetable, homework, notices, photos, doubts, quizzes, and members. This cannot be undone.'
+                : 'Remove this class from your account. You can rejoin later if you still have the class code.'}
+            </p>
+          </div>
+          {isCreator ? (
+            <button
+              type="button"
+              onClick={() => {
+                setDestroyConfirmText('');
+                setShowDestroyModal(true);
+              }}
+              className="cp-btn w-full justify-center text-xs font-extrabold"
+              style={{ background: 'var(--cp-danger)', color: 'var(--cp-on-accent)' }}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> Destroy class permanently
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowLeaveModal(true)}
+              className="cp-btn cp-btn-secondary w-full justify-center text-xs font-bold"
+              style={{ color: 'var(--cp-danger)', borderColor: 'color-mix(in srgb, var(--cp-danger) 45%, var(--cp-border))' }}
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" /> Leave this class
+            </button>
+          )}
+        </section>
+      )}
 
       {/* App Status (Honest Telemetry) */}
       <section className="cp-card space-y-2 p-5 text-xs">
@@ -536,6 +587,90 @@ export function SettingsTab({
             {busy ? 'Creating...' : 'Archive & create new'}
           </button>
         </form>
+      </ModalSheet>
+
+      <ModalSheet open={showDestroyModal} title="Destroy class permanently?" onClose={() => setShowDestroyModal(false)}>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            try {
+              await destroyClassRpc(snapshot.classRecord.id, destroyConfirmText);
+              setShowDestroyModal(false);
+              onLeftOrDestroyed(snapshot.classRecord.id, `Class "${snapshot.classRecord.name}" destroyed permanently.`);
+            } catch (err) {
+              onToast(err instanceof Error ? err.message : 'Could not destroy class.');
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="space-y-3.5"
+        >
+          <div className="rounded-xl p-3 text-xs leading-relaxed" style={{ background: 'var(--cp-danger-soft)', color: 'var(--cp-danger)' }}>
+            <strong>Permanent action:</strong> deletes timetable, homework, notices, uploaded note photos, exams, quizzes, doubts, tasks, and removes all {snapshot.members.length} members. Tip: use <strong>Export JSON</strong> first if you want a backup.
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="destroy-confirm" className="block text-xs font-bold">
+              Type <span className="font-mono underline">{snapshot.classRecord.name}</span> to confirm:
+            </label>
+            <input
+              id="destroy-confirm"
+              className="cp-input"
+              value={destroyConfirmText}
+              onChange={(e) => setDestroyConfirmText(e.target.value)}
+              placeholder={snapshot.classRecord.name}
+              autoComplete="off"
+              required
+            />
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setShowDestroyModal(false)} className="cp-btn cp-btn-secondary flex-1">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busy || destroyConfirmText.trim().toLowerCase() !== snapshot.classRecord.name.trim().toLowerCase()}
+              className="cp-btn flex-1 font-extrabold disabled:opacity-45"
+              style={{ background: 'var(--cp-danger)', color: 'var(--cp-on-accent)' }}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              {busy ? 'Destroying...' : 'Destroy forever'}
+            </button>
+          </div>
+        </form>
+      </ModalSheet>
+
+      <ModalSheet open={showLeaveModal} title="Leave this class?" onClose={() => setShowLeaveModal(false)}>
+        <div className="space-y-3.5">
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--cp-muted)' }}>
+            You will leave <strong>{snapshot.classRecord.name}</strong>. Your access is removed immediately, and you can rejoin later if you still have the class code.
+          </p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setShowLeaveModal(false)} className="cp-btn cp-btn-secondary flex-1">
+              Stay
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await leaveClassRpc(snapshot.classRecord.id);
+                  setShowLeaveModal(false);
+                  onLeftOrDestroyed(snapshot.classRecord.id, `Left "${snapshot.classRecord.name}".`);
+                } catch (err) {
+                  onToast(err instanceof Error ? err.message : 'Could not leave class.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="cp-btn flex-1 font-bold"
+              style={{ background: 'var(--cp-danger)', color: 'var(--cp-on-accent)' }}
+            >
+              {busy ? 'Leaving...' : 'Leave class'}
+            </button>
+          </div>
+        </div>
       </ModalSheet>
     </div>
   );
