@@ -138,8 +138,8 @@ export function LandingView({
         }}
       />
 
-      {/* Sleek Floating Pill Nav */}
-      <header className="sticky top-0 z-30 mx-auto max-w-6xl px-3 pt-3 sm:px-6">
+      {/* Sleek Floating Pill Nav — uncluttered on 320px–430px phones, APK button in desktop header */}
+      <header className="sticky top-0 z-30 mx-auto max-w-6xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
         <div
           className="cp-clay-pill cp-glass flex items-center justify-between gap-2 rounded-full border px-3 py-2 sm:px-4"
           style={{ borderColor: 'var(--cp-border)' }}
@@ -151,77 +151,77 @@ export function LandingView({
             >
               CP
             </span>
-            <span className="truncate text-sm font-black tracking-tight sm:text-base">ClassPulse</span>
+            <span className="truncate text-[15px] font-black tracking-tight sm:text-base">ClassPulse</span>
             {!isInsideApk && (
               <button
                 type="button"
                 onClick={() => setShowApkModal(true)}
-                className="cp-btn cp-btn-secondary ml-0.5 min-h-[32px] gap-1 px-2.5 text-[11px] font-bold"
+                className="cp-btn cp-btn-secondary ml-1 hidden min-h-[34px] gap-1.5 px-3 text-xs font-bold md:inline-flex"
                 aria-label="Download Android app"
               >
                 <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="sm:hidden">App</span>
-                <span className="hidden sm:inline">Download app</span>
+                <span>Download app</span>
               </button>
             )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <button type="button" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} className="cp-btn cp-btn-secondary min-h-[38px] px-3 text-xs">
+            <button type="button" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} className="cp-btn cp-btn-secondary min-h-[36px] px-2.5 text-xs sm:min-h-[38px] sm:px-3">
               {lang === 'en' ? 'हिन्दी' : 'EN'}
             </button>
             <button
               type="button"
               onClick={onToggleTheme}
-              className="cp-btn cp-btn-secondary h-[38px] min-h-0 w-[38px] p-0"
+              className="cp-btn cp-btn-secondary h-[36px] min-h-0 w-[36px] p-0 sm:h-[38px] sm:w-[38px]"
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             {userEmail ? (
-              <button type="button" onClick={onSignOut} className="cp-btn cp-btn-secondary min-h-[38px] px-3 text-xs">Sign out</button>
+              <button type="button" onClick={onSignOut} className="cp-btn cp-btn-secondary min-h-[36px] px-3 text-xs sm:min-h-[38px]">Sign out</button>
             ) : (
-              <button type="button" onClick={onOpenAuth} className="cp-btn cp-btn-primary min-h-[38px] px-3.5 text-xs">Sign in</button>
+              <button type="button" onClick={onOpenAuth} className="cp-btn cp-btn-primary min-h-[36px] px-3.5 text-xs sm:min-h-[38px]">Sign in</button>
             )}
           </div>
         </div>
       </header>
 
-      <main id="main-content" className="mx-auto max-w-6xl space-y-6 px-4 pt-6 sm:space-y-8 sm:px-6 sm:pt-10">
-        {/* HERO BENTO — Sculpted soft pillow shapes, cool-kid aesthetic */}
-        <section className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
+      <main id="main-content" className="mx-auto max-w-6xl space-y-5 px-3.5 pt-5 sm:space-y-8 sm:px-6 sm:pt-10">
+        {/* HERO BENTO — Airy, un-compressed across 320px phones to wide desktops */}
+        <section className="grid gap-4 sm:gap-5 lg:grid-cols-12 lg:items-stretch">
           <div
-            className="cp-clay-pill flex flex-col justify-between border p-6 sm:p-10 lg:col-span-7"
+            className="cp-clay-pill cp-clay-hero flex flex-col justify-between border p-5 sm:p-8 lg:col-span-7 lg:p-10"
             style={{
               background: 'var(--cp-surface)',
               borderColor: 'var(--cp-border)',
-              borderRadius: '38px 24px 38px 28px',
             }}
           >
             <div>
-              <span className="cp-pill mb-5">
+              <span className="cp-pill mb-4 sm:mb-5">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Built for school life
               </span>
-              <h1 className="text-3xl font-black leading-[1.06] tracking-tight sm:text-5xl">
+              <h1 className="text-[clamp(1.95rem,7vw,3.15rem)] font-black leading-[1.08] tracking-tight">
                 Your whole class,{' '}
                 <span className="cp-text-gradient">finally in sync.</span>
               </h1>
-              <p className="mt-4 max-w-xl text-base leading-relaxed sm:text-lg" style={{ color: 'var(--cp-muted)' }}>
+              <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed sm:mt-4 sm:text-lg" style={{ color: 'var(--cp-muted)' }}>
                 One short code unlocks live timetable swaps, bag checklists, missed-day catch-up, group tasks, and a calm doubt box — no chaotic group chats.
               </p>
             </div>
 
-            <div className="mt-8 space-y-3">
-              <div className="flex flex-wrap gap-2.5">
-                <button type="button" onClick={onTryDemo} disabled={busyDemo} className="cp-btn cp-btn-primary min-h-[50px] px-6 text-sm sm:text-base">
+            <div className="mt-6 space-y-3 sm:mt-8">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+                <button type="button" onClick={onTryDemo} disabled={busyDemo} className="cp-btn cp-btn-primary min-h-[48px] w-full px-6 text-sm sm:min-h-[50px] sm:w-auto sm:text-base">
                   {busyDemo ? 'Opening…' : 'Open Demo Class'} <ArrowRight className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={onCreate} className="cp-btn cp-btn-gold min-h-[50px] px-5 text-sm">
-                  Create class
-                </button>
-                <button type="button" onClick={onJoin} className="cp-btn cp-btn-secondary min-h-[50px] px-4 text-sm">
-                  Have a link?
-                </button>
+                <div className="grid grid-cols-2 gap-2.5 sm:flex">
+                  <button type="button" onClick={onCreate} className="cp-btn cp-btn-gold min-h-[46px] px-4 text-sm sm:min-h-[50px] sm:px-5">
+                    Create class
+                  </button>
+                  <button type="button" onClick={onJoin} className="cp-btn cp-btn-secondary min-h-[46px] px-4 text-sm sm:min-h-[50px]">
+                    Have a link?
+                  </button>
+                </div>
               </div>
 
               {/* Zero-friction instant code jump */}
@@ -232,13 +232,13 @@ export function LandingView({
                   if (clean.length >= 4) onJoinWithCode(clean);
                   else onJoin();
                 }}
-                className="flex max-w-md items-center gap-2 rounded-2xl border p-1.5"
+                className="flex w-full max-w-md items-center gap-2 rounded-2xl border p-1.5"
                 style={{ background: 'var(--cp-surface-alt)', borderColor: 'var(--cp-border)' }}
               >
                 <input
                   value={quickCode}
                   onChange={(e) => setQuickCode(e.target.value.toUpperCase().slice(0, 10))}
-                  placeholder="Enter class code (e.g. AB12CD)"
+                  placeholder="Class code (e.g. AB12CD)"
                   aria-label="Enter class code to join instantly"
                   className="min-w-0 flex-1 bg-transparent px-3 py-2 font-mono text-sm font-bold tracking-widest outline-none placeholder:font-sans placeholder:font-medium placeholder:tracking-normal"
                   style={{ color: 'var(--cp-ink)' }}
@@ -248,7 +248,18 @@ export function LandingView({
                 </button>
               </form>
 
-              <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] font-bold" style={{ color: 'var(--cp-muted)' }}>
+              {!isInsideApk && (
+                <button
+                  type="button"
+                  onClick={() => setShowApkModal(true)}
+                  className="cp-btn cp-btn-secondary min-h-[44px] w-full justify-center text-xs font-bold md:hidden"
+                >
+                  <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Download Android App (.apk)</span>
+                </button>
+              )}
+
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 text-[11px] font-bold" style={{ color: 'var(--cp-muted)' }}>
                 <span>✓ Zero signup wall</span>
                 <span>✓ Shared-phone friendly</span>
                 <span>✓ Works with WhatsApp</span>
@@ -274,11 +285,10 @@ export function LandingView({
 
           {/* Soft Sculpted Interactive Preview Box (concentric inner pills!) */}
           <div
-            className="cp-clay-pill flex flex-col justify-between gap-4 border p-5 sm:p-6 lg:col-span-5"
+            className="cp-clay-pill cp-clay-alt flex flex-col justify-between gap-4 border p-4 sm:p-6 lg:col-span-5"
             style={{
               background: 'var(--cp-clay-peach)',
               borderColor: 'var(--cp-border)',
-              borderRadius: '24px 38px 28px 38px',
             }}
           >
             <div className="flex items-center justify-between gap-2">
@@ -356,11 +366,10 @@ export function LandingView({
             return (
               <article
                 key={f.title}
-                className="cp-clay-pill flex flex-col gap-3 border p-5 transition hover:-translate-y-1"
+                className="cp-clay-pill cp-clay-feature flex flex-col gap-3 border p-5 transition hover:-translate-y-1"
                 style={{
                   background: f.bg,
                   borderColor: 'var(--cp-border)',
-                  borderRadius: f.radius,
                 }}
               >
                 <div className="flex items-center justify-between">
@@ -498,7 +507,7 @@ export function LandingView({
         </section>
       </main>
 
-      <footer className="mx-auto mt-10 flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t px-4 pt-6 text-xs sm:px-6" style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}>
+      <footer className="mx-auto mt-10 flex max-w-6xl flex-col items-center justify-between gap-3 border-t px-4 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center text-xs sm:flex-row sm:px-6 sm:text-left" style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}>
         <span className="font-bold">ClassPulse · Calm school workspace</span>
         <div className="flex flex-wrap gap-4 font-bold">
           <button type="button" onClick={onOpenPrivacy} className="hover:underline">Privacy</button>

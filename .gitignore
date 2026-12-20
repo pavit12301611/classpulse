@@ -16,6 +16,9 @@ test-results/
 .env.local
 .env.*.local
 *.key
+*.jks
+*.keystore
+*.p12
 *.age
 *.dump
 *.sql.gz

@@ -2,6 +2,7 @@ import { CheckCircle2, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import {
   getOtpQuotaRemaining,
+  isAndroidApkShell,
   sendEmailSignInOtp,
   signInWithOAuthProvider,
   verifyEmailSignInOtp,
@@ -119,8 +120,13 @@ export function AuthModal({
               className="cp-btn cp-btn-oauth"
             >
               <GoogleIcon />
-              <span>{busy === 'google' ? 'Redirecting to Google...' : 'Continue with Google'}</span>
+              <span>{busy === 'google' ? 'Opening Google...' : 'Continue with Google'}</span>
             </button>
+            {isAndroidApkShell() && (
+              <p className="-mt-1 text-center text-[11px] leading-snug" style={{ color: 'var(--cp-muted)' }}>
+                Opens your browser once to pick your Google account, then returns straight back to ClassPulse.
+              </p>
+            )}
 
             <div className="relative flex items-center py-1">
               <div className="flex-1 border-t" style={{ borderColor: 'var(--cp-border)' }} />

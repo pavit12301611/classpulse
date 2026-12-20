@@ -545,7 +545,7 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
 .cp-float-slow { animation: cp-float-slow 8s ease-in-out infinite; }
 .cp-float-med { animation: cp-float-med 5.8s ease-in-out infinite; }
 
-/* Sculpted pillow-clay card variants (plush marshmallow polymer-clay feel) */
+/* Sculpted pillow-clay card variants (responsive radii so mobile never feels pinched) */
 .cp-clay-pill {
   box-shadow:
     0 20px 40px -8px rgba(67, 76, 122, 0.14),
@@ -559,6 +559,41 @@ html[data-text-scale="125"] { --cp-text-scale: 1.25; }
     0 6px 14px rgba(5, 7, 16, 0.34),
     inset 0 3px 6px rgba(255, 255, 255, 0.14),
     inset 0 -8px 18px rgba(5, 7, 16, 0.50);
+}
+
+.cp-clay-hero { border-radius: 26px; }
+.cp-clay-alt { border-radius: 26px; }
+.cp-clay-feature { border-radius: 24px; }
+@media (min-width: 640px) {
+  .cp-clay-hero { border-radius: 36px 24px 36px 28px; }
+  .cp-clay-alt { border-radius: 24px 36px 28px 36px; }
+  .cp-clay-feature { border-radius: 30px 20px 28px 22px; }
+}
+
+/* Missing Student Solvers Bento Grid (used in HomeTab.tsx) */
+.cp-grid-frame {
+  display: grid;
+  gap: 0.75rem;
+}
+.cp-grid-cell {
+  background: var(--cp-surface);
+  border: 1px solid var(--cp-border);
+  border-radius: var(--cp-r-tile);
+  box-shadow: var(--cp-shadow-1);
+  transition: transform var(--cp-dur-fast) var(--cp-ease-spring),
+              border-color var(--cp-dur-fast) ease;
+  cursor: pointer;
+  min-width: 0;
+}
+.cp-grid-cell:active {
+  transform: scale(0.965);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cp-grid-cell:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--cp-shadow-2);
+    border-color: color-mix(in srgb, var(--cp-copper) 28%, var(--cp-border-strong));
+  }
 }
 
 @media (max-width: 768px) {

@@ -79,7 +79,7 @@ export function ModalSheet({
   // never break position: fixed and popups ALWAYS sit dead-center in the viewport.
   return createPortal(
     <div
-      className="cp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6"
+      className="cp-modal-backdrop fixed inset-0 z-50 flex items-end justify-center overflow-y-auto p-0 sm:items-center sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -90,8 +90,7 @@ export function ModalSheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`cp-card-elevated cp-modal-pop my-auto max-h-[85dvh] w-full ${maxWidthClass} overflow-y-auto p-5 outline-none sm:p-6`}
-        style={{ borderRadius: '30px' }}
+        className={`cp-card-elevated cp-modal-pop max-h-[90dvh] w-full ${maxWidthClass} overflow-y-auto rounded-t-[28px] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:my-auto sm:max-h-[85dvh] sm:rounded-[30px] sm:p-6`}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id={titleId} className="text-lg font-extrabold tracking-tight">{title}</h2>

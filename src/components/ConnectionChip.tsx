@@ -13,12 +13,13 @@ export function ConnectionChip({ status, staleTime }: { status: RealtimeStatus; 
   const Icon = cfg.icon;
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums"
+      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold tabular-nums sm:h-auto sm:py-1"
       style={{ background: cfg.bg, color: cfg.fg }}
-      title={status === 'offline' ? 'Showing saved board — times approximate' : undefined}
+      aria-label={`Sync status: ${cfg.label}`}
+      title={status === 'offline' ? 'Showing saved board — times approximate' : cfg.label}
     >
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      {cfg.label}
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="hidden min-[420px]:inline">{cfg.label}</span>
     </span>
   );
 }

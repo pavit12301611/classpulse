@@ -136,7 +136,7 @@ export function HomeTab({
     <div className="cp-screen-in space-y-5">
       {/* Top Bento Row: Live Now/Next + Homework Completion Ring */}
       <div className="grid gap-3.5 sm:grid-cols-12">
-        <section className="cp-card-elevated p-5 sm:col-span-8" style={{ borderLeft: '4px solid var(--cp-copper)' }}>
+        <section className="cp-card-elevated p-4 sm:col-span-8 sm:p-5" style={{ borderLeft: '4px solid var(--cp-copper)' }}>
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--cp-copper-strong)' }}>
               <span className="cp-live-dot h-2 w-2 rounded-full" style={{ background: 'var(--cp-success)' }} />
@@ -289,7 +289,7 @@ export function HomeTab({
             Open Radar
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-1.5 pt-1">
+        <div className="grid grid-cols-7 gap-1 pt-1 sm:gap-1.5">
           {crunch.days.map((d) => {
             const pct = Math.max(14, Math.round((d.score / maxCrunchScore) * 100));
             const color =
