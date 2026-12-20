@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
+    <title>ClassPulse — 60s Hinglish Reel</title>
+    <style>
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-weight: 500;
+        font-style: normal;
+        font-display: block;
+        src: url('./assets/vendor/fonts/plus-jakarta-sans-latin-500-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-weight: 600;
+        font-style: normal;
+        font-display: block;
+        src: url('./assets/vendor/fonts/plus-jakarta-sans-latin-600-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-weight: 700;
+        font-style: normal;
+        font-display: block;
+        src: url('./assets/vendor/fonts/plus-jakarta-sans-latin-700-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Plus Jakarta Sans';
+        font-weight: 800;
+        font-style: normal;
+        font-display: block;
+        src: url('./assets/vendor/fonts/plus-jakarta-sans-latin-800-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        font-weight: 700;
+        font-style: normal;
+        font-display: block;
+        src: url('./assets/vendor/fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        font-weight: 800;
+        font-style: normal;
+        font-display: block;
+        src: url('./assets/vendor/fonts/jetbrains-mono-latin-800-normal.woff2') format('woff2');
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #141225;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #141225;
+      }
+
+      .clip {
+        position: absolute;
+        inset: 0;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+      }
+
+      .scene {
+        background: #141225;
+      }
+
+      .bg-img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform-origin: center center;
+        will-change: transform;
+      }
+
+      .scrim-top {
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 620px;
+        background: linear-gradient(180deg, rgba(16, 14, 34, 0.84) 0%, rgba(16, 14, 34, 0.44) 55%, rgba(16, 14, 34, 0) 100%);
+        pointer-events: none;
+      }
+
+      .scrim-bottom {
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 620px;
+        background: linear-gradient(0deg, rgba(16, 14, 34, 0.88) 0%, rgba(16, 14, 34, 0.56) 52%, rgba(16, 14, 34, 0) 100%);
+        pointer-events: none;
+      }
+
+      .scrim-soft-light {
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at 50% 42%, rgba(255, 250, 244, 0.08) 0%, rgba(20, 18, 37, 0.26) 100%);
+        pointer-events: none;
+      }
+
+      /* Persistent top HUD */
+      #hud {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 60;
+        padding: 48px 54px 0;
+        pointer-events: none;
+      }
+
+      .progress-track {
+        width: 100%;
+        height: 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.28);
+        overflow: hidden;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+      }
+
+      #progress-fill {
+        width: 0%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #ff7b6b 0%, #6366f1 55%, #14b8a6 100%);
+      }
+
+      .hud-row {
+        margin-top: 26px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .brand-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 22px 12px 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.92);
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+      }
+
+      .brand-badge {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: #4a4de6;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 6px 16px rgba(74, 77, 230, 0.35);
+      }
+
+      .brand-badge img {
+        width: 114%;
+        height: 114%;
+        object-fit: cover;
+      }
+
+      .brand-name {
+        font-size: 26px;
+        font-weight: 800;
+        color: #1c1933;
+        letter-spacing: -0.02em;
+      }
+
+      .scene-tag {
+        padding: 12px 22px;
+        border-radius: 999px;
+        background: rgba(20, 18, 37, 0.72);
+        border: 2px solid rgba(255, 255, 255, 0.24);
+        color: #ffffff;
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      /* Shared typography & clay bento styles */
+      .hero-box {
+        position: absolute;
+        left: 60px;
+        right: 60px;
+        top: 196px;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 18px;
+      }
+
+      .kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 24px;
+        border-radius: 999px;
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
+      }
+
+      .kicker-coral {
+        background: #ff5d5d;
+        color: #ffffff;
+      }
+      .kicker-indigo {
+        background: #5b5ce6;
+        color: #ffffff;
+      }
+      .kicker-teal {
+        background: #0d9488;
+        color: #ffffff;
+      }
+      .kicker-amber {
+        background: #f59e0b;
+        color: #1f172a;
+      }
+      .kicker-green {
+        background: #16a34a;
+        color: #ffffff;
+      }
+
+      .headline {
+        font-size: 76px;
+        line-height: 1.04;
+        font-weight: 800;
+        letter-spacing: -0.035em;
+        color: #ffffff;
+        text-shadow: 0 6px 26px rgba(10, 8, 26, 0.55);
+      }
+
+      .headline-accent-coral {
+        color: #ffd166;
+      }
+      .headline-accent-teal {
+        color: #5eead4;
+      }
+      .headline-accent-indigo {
+        color: #c7d2fe;
+      }
+
+      .clay-card {
+        background: rgba(255, 252, 248, 0.94);
+        border: 3px solid rgba(255, 255, 255, 0.95);
+        border-radius: 34px;
+        box-shadow:
+          0 24px 60px rgba(18, 16, 40, 0.3),
+          inset 0 2px 0 rgba(255, 255, 255, 0.95);
+        color: #1c1933;
+      }
+
+      /* Floating chaos chat bubbles (Scene 1) */
+      .chaos-stack {
+        position: absolute;
+        left: 60px;
+        right: 60px;
+        bottom: 430px;
+        z-index: 22;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .wa-bubble {
+        align-self: flex-start;
+        background: #ffffff;
+        color: #1f2937;
+        padding: 20px 28px;
+        border-radius: 26px 26px 26px 8px;
+        box-shadow: 0 18px 36px rgba(15, 23, 42, 0.28);
+        font-size: 31px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        border-left: 8px solid #22c55e;
+      }
+
+      .wa-bubble.right {
+        align-self: flex-end;
+        border-left: none;
+        border-right: 8px solid #ef4444;
+        border-radius: 26px 26px 8px 26px;
+        background: #fff5f5;
+      }
+
+      .wa-time {
+        font-size: 20px;
+        font-weight: 700;
+        color: #6b7280;
+        margin-left: 6px;
+      }
+
+      /* Scene 2 Reveal badges */
+      .pill-row {
+        position: absolute;
+        left: 44px;
+        right: 44px;
+        bottom: 540px;
+        z-index: 22;
+        display: flex;
+        justify-content: center;
+        flex-wrap: nowrap;
+        gap: 14px;
+      }
+
+      .feature-pill {
+        padding: 15px 24px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.96);
+        color: #1c1933;
+        font-size: 25px;
+        font-weight: 800;
+        white-space: nowrap;
+        box-shadow: 0 18px 40px rgba(20, 18, 42, 0.24);
+        border: 3px solid rgba(91, 92, 230, 0.2);
+      }
+
+      .code-strip {
+        position: absolute;
+        left: 96px;
+        right: 96px;
+        bottom: 350px;
+        z-index: 24;
+        padding: 24px 36px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .code-mono {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 46px;
+        font-weight: 800;
+        color: #5b5ce6;
+        letter-spacing: 0.08em;
+      }
+
+      /* Scene 3 Timetable card + scan beam */
+      .tt-card {
+        position: absolute;
+        left: 72px;
+        right: 72px;
+        bottom: 390px;
+        z-index: 22;
+        padding: 30px;
+        overflow: hidden;
+      }
+
+      .tt-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-top: 18px;
+      }
+
+      .tt-cell {
+        border-radius: 20px;
+        padding: 18px 14px;
+        text-align: center;
+        font-size: 24px;
+        font-weight: 800;
+      }
+
+      .scan-beam {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 10px;
+        top: 0;
+        background: linear-gradient(90deg, transparent 0%, #14b8a6 25%, #6366f1 75%, transparent 100%);
+        box-shadow: 0 0 28px 10px rgba(20, 184, 166, 0.55);
+      }
+
+      .privacy-pill {
+        position: absolute;
+        left: 84px;
+        right: 84px;
+        bottom: 772px;
+        z-index: 25;
+        display: flex;
+        justify-content: center;
+      }
+
+      /* Scene 4 Bento Stack */
+      .bento-stack {
+        position: absolute;
+        left: 68px;
+        right: 68px;
+        bottom: 375px;
+        z-index: 22;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+
+      .bento-row {
+        padding: 26px 32px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .check-dot {
+        width: 58px;
+        height: 58px;
+        border-radius: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 32px;
+        font-weight: 800;
+        color: #ffffff;
+        flex-shrink: 0;
+      }
+
+      /* Scene 5 Quiz Card */
+      .quiz-card {
+        position: absolute;
+        left: 68px;
+        right: 68px;
+        bottom: 380px;
+        z-index: 22;
+        padding: 32px;
+      }
+
+      .quiz-opt {
+        margin-top: 14px;
+        padding: 18px 24px;
+        border-radius: 22px;
+        background: #f3f4f6;
+        font-size: 27px;
+        font-weight: 700;
+        color: #1f2937;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .quiz-opt.correct {
+        background: #dcfce7;
+        border: 3px solid #16a34a;
+        color: #14532d;
+      }
+
+      /* Scene 6 Channels & Digest */
+      .chat-overlay {
+        position: absolute;
+        left: 64px;
+        right: 64px;
+        bottom: 375px;
+        z-index: 22;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .channel-pills {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .ch-pill {
+        padding: 16px 26px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.94);
+        color: #1c1933;
+        font-size: 26px;
+        font-weight: 800;
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.2);
+      }
+
+      .ch-pill.active {
+        background: #5b5ce6;
+        color: #ffffff;
+      }
+
+      /* Scene 7 Phone Screen CTA (nested cleanly inside the glowing glass phone bezel) */
+      .cta-phone-inner {
+        position: absolute;
+        left: 332px;
+        right: 332px;
+        top: 410px;
+        height: 850px;
+        z-index: 25;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 24px;
+        padding: 24px 20px;
+      }
+
+      .cta-logo {
+        width: 118px;
+        height: 118px;
+        border-radius: 32px;
+        background: #4a4de6;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 20px 44px rgba(30, 27, 75, 0.35);
+        border: 3px solid rgba(255, 255, 255, 0.65);
+      }
+
+      .cta-logo img {
+        width: 114%;
+        height: 114%;
+        object-fit: cover;
+      }
+
+      .cta-code-card {
+        width: 100%;
+        padding: 22px 14px;
+        border-radius: 26px;
+        background: rgba(255, 255, 255, 0.96);
+        box-shadow: 0 18px 40px rgba(30, 27, 75, 0.24);
+      }
+
+      .cta-btn {
+        width: 100%;
+        padding: 18px 16px;
+        border-radius: 999px;
+        background: #1c1933;
+        color: #ffffff;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.34);
+      }
+
+      /* Synced Hinglish Caption Bar */
+      #caption-wrap {
+        position: absolute;
+        left: 56px;
+        right: 56px;
+        bottom: 150px;
+        z-index: 70;
+        display: flex;
+        justify-content: center;
+        pointer-events: none;
+      }
+
+      .cap-pill {
+        position: absolute;
+        bottom: 0;
+        max-width: 960px;
+        padding: 22px 34px;
+        border-radius: 28px;
+        background: rgba(18, 16, 36, 0.92);
+        border: 2.5px solid rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+        font-size: 36px;
+        line-height: 1.28;
+        font-weight: 800;
+        text-align: center;
+        letter-spacing: -0.015em;
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.4);
+        opacity: 0;
+        visibility: hidden;
+      }
+
+      .cap-hi {
+        color: #ffd166;
+      }
+
+      .cap-teal {
+        color: #5eead4;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="root" data-start="0" data-duration="60" data-width="1080" data-height="1920" data-fps="30">
+      <!-- Master studio-mixed Hinglish VO + ducked lo-fi beat + transition SFX (60.0s exact) -->
+      <audio id="master-audio" src="./assets/audio/master-mix.m4a" data-start="0" data-duration="60" data-volume="1"></audio>
+
+      <!-- Persistent Top Progress Bar & Brand HUD -->
+      <div id="hud">
+        <div class="progress-track">
+          <div id="progress-fill"></div>
+        </div>
+        <div class="hud-row">
+          <div class="brand-chip">
+            <div class="brand-badge"><img src="./assets/img/logo-mark.png" alt="" /></div>
+            <div class="brand-name">ClassPulse</div>
+          </div>
+          <div class="scene-tag" id="hud-tag">NO LOGIN · FREE</div>
+        </div>
+      </div>
+
+      <!-- SCENE 1: HOOK (0.0 -> 8.965s) -->
+      <section class="clip scene" id="s1" data-start="0" data-duration="8.965">
+        <img class="bg-img" id="s1-bg" src="./assets/img/scene-01-chaos.jpg" alt="" />
+        <div class="scrim-top"></div>
+        <div class="scrim-bottom"></div>
+
+        <div class="hero-box" id="s1-hero">
+          <div class="kicker kicker-coral">! 412 Unread Messages</div>
+          <h1 class="headline">2 din chhutti.<br /><span class="headline-accent-coral">Group mein chaos!</span></h1>
+        </div>
+
+        <div class="chaos-stack">
+          <div class="wa-bubble" id="s1-b1"><span style="color:#16a34a;font-size:28px">●</span> kal ka homework kya hai?? <span class="wa-time">11:42 PM</span></div>
+          <div class="wa-bubble right" id="s1-b2"><span style="color:#dc2626;font-size:28px">▲</span> test syllabus change hua? <span class="wa-time">11:43 PM</span></div>
+          <div class="wa-bubble" id="s1-b3"><span style="color:#5b5ce6;font-size:28px">■</span> notes ki photo bhej do plz <span class="wa-time">11:45 PM</span></div>
+        </div>
+      </section>
+
+      <!-- SCENE 2: REVEAL (8.965 -> 17.876s) -->
+      <section class="clip scene" id="s2" data-start="8.965" data-duration="8.911">
+        <img class="bg-img" id="s2-bg" src="./assets/img/scene-02-calm-desk.jpg" alt="" />
+        <div class="scrim-top"></div>
+        <div class="scrim-bottom"></div>
+
+        <div class="hero-box" id="s2-hero">
+          <div class="kicker kicker-indigo">★ Meet ClassPulse</div>
+          <h1 class="headline">Poori class ka<br /><span class="headline-accent-teal">ek shared brain.</span></h1>
+        </div>
+
+        <div class="pill-row">
+          <div class="feature-pill" id="s2-p1">✓ No Login</div>
+          <div class="feature-pill" id="s2-p2">✓ No Password</div>
+          <div class="feature-pill" id="s2-p3">✓ No Download</div>
+        </div>
+
+        <div class="clay-card code-strip" id="s2-code">
+          <div>
+            <div style="font-size: 22px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em">Join with 1 code</div>
+            <div class="code-mono">10-DEMO</div>
+          </div>
+          <div style="background: #5b5ce6; color: #fff; font-size: 26px; font-weight: 800; padding: 18px 30px; border-radius: 22px">Open →</div>
+        </div>
+      </section>
+
+      <!-- SCENE 3: TIMETABLE SCAN & ABSENT CATCH-UP (17.876 -> 26.238s) -->
+      <section class="clip scene" id="s3" data-start="17.876" data-duration="8.362">
+        <img class="bg-img" id="s3-bg" src="./assets/img/scene-03-scan.jpg" alt="" />
+        <div class="scrim-top"></div>
+        <div class="scrim-bottom"></div>
+
+        <div class="hero-box" id="s3-hero">
+          <div class="kicker kicker-teal">◎ One-Tap AI Scan</div>
+          <h1 class="headline">Timetable scan.<br /><span class="headline-accent-coral">Photo kabhi save nahi.</span></h1>
+        </div>
+
+        <div class="privacy-pill" id="s3-priv">
+          <div class="feature-pill" style="background: #0f172a; color: #5eead4; border-color: #14b8a6; font-size: 24px; padding: 14px 28px">
+            ● Transient AI Scan · 0 Storage
+          </div>
+        </div>
+
+        <div class="clay-card tt-card" id="s3-tt">
+          <div class="scan-beam" id="s3-beam"></div>
+          <div style="display: flex; justify-content: space-between; align-items: center">
+            <span style="font-size: 28px; font-weight: 800">Today’s Schedule</span>
+            <span style="font-size: 22px; font-weight: 800; color: #0d9488; background: #ccfbf1; padding: 8px 18px; border-radius: 999px">Absent Catch-Up</span>
+          </div>
+          <div class="tt-grid">
+            <div class="tt-cell" style="background: #e0e7ff; color: #312e81">Math<br /><span style="font-size: 18px; opacity: 0.75">8:30 AM</span></div>
+            <div class="tt-cell" style="background: #ccfbf1; color: #115e59">Physics<br /><span style="font-size: 18px; opacity: 0.75">9:20 AM</span></div>
+            <div class="tt-cell" style="background: #ffedd5; color: #9a3412">English<br /><span style="font-size: 18px; opacity: 0.75">10:15 AM</span></div>
+            <div class="tt-cell" style="background: #fce7f3; color: #9d174d">Chem<br /><span style="font-size: 18px; opacity: 0.75">11:10 AM</span></div>
+            <div class="tt-cell" style="background: #ede9fe; color: #4c1d95">CS Lab<br /><span style="font-size: 18px; opacity: 0.75">12:00 PM</span></div>
+            <div class="tt-cell" style="background: #dcfce7; color: #14532d">Hindi<br /><span style="font-size: 18px; opacity: 0.75">1:00 PM</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 4: DEADLINE RADAR & BAG PACKER (26.238 -> 32.748s) -->
+      <section class="clip scene" id="s4" data-start="26.238" data-duration="6.51">
+        <img class="bg-img" id="s4-bg" src="./assets/img/scene-04-bag.jpg" alt="" />
+        <div class="scrim-top"></div>
+        <div class="scrim-bottom"></div>
+
+        <div class="hero-box" id="s4-hero">
+          <div class="kicker kicker-amber">● Zero Forgotten Books</div>
+          <h1 class="headline">Deadline Radar +<br /><span class="headline-accent-coral">Smart Bag Packer.</span></h1>
+        </div>
+
+        <div class="bento-stack">
+          <div class="clay-card bento-row" id="s4-c1">
+            <div>
+              <div style="font-size: 22px; font-weight: 800; color: #dc2626; text-transform: uppercase">Deadline Radar · Tomorrow</div>
+              <div style="font-size: 34px; font-weight: 800; margin-top: 4px">Physics Ch. 4 Test</div>
+              <div style="font-size: 24px; font-weight: 600; color: #64748b">Maths Worksheet Ex 3.2 due</div>
+            </div>
+            <div class="check-dot" style="background: #ef4444">!</div>
+          </div>
+          <div class="clay-card bento-row" id="s4-c2">
+            <div>
+              <div style="font-size: 22px; font-weight: 800; color: #0d9488; text-transform: uppercase">Bag Packer · Tonight</div>
+              <div style="font-size: 34px; font-weight: 800; margin-top: 4px">Pack 4 Books + Lab File</div>
+              <div style="font-size: 24px; font-weight: 600; color: #64748b">Math · Physics · Chem · CS</div>
+            </div>
+            <div class="check-dot" style="background: #10b981">✓</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 5: PDF -> QUIZ STUDIO (32.748 -> 41.060s) -->
+      <section class="clip scene" id="s5" data-start="32.748" data-duration="8.312">
+        <img class="bg-img" id="s5-bg" src="./assets/img/scene-05-quiz.jpg" alt="" />
+        <div class="scrim-top"></div>
+        <div class="scrim-bottom"></div>
+
+        <div class="hero-box" id="s5-hero">
+          <div class="kicker kicker-indigo">◆ PDF → Quiz Studio</div>
+          <h1 class="headline">Chapter PDF se<br /><span class="headline-accent-teal">seconds mein quiz!</span></h1>
+        </div>
+
+        <div class="clay-card quiz-card" id="s5-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+            <span style="font-size: 22px; font-weight: 800; color: #5b5ce6; background: #e0e7ff; padding: 10px 20px; border-radius: 999px">Offline · Zero API</span>
+            <span style="font-size: 22px; font-weight: 800; color: #0d9488; background: #ccfbf1; padding: 10px 20px; border-radius: 999px">Or Shared Class Key</span>
+          </div>
+          <div style="font-size: 32px; font-weight: 800; margin-top: 22px; line-height: 1.25">Q1. Force equals mass multiplied by…?</div>
+          <div class="quiz-opt" id="s5-o1"><span>A. Velocity</span></div>
+          <div class="quiz-opt correct" id="s5-o2"><span>B. Acceleration</span><span>✓</span></div>
+          <div class="quiz-opt" id="s5-o3"><span>C. Momentum</span></div>
+        </div>
+      </section>
+
+      <!-- SCENE 6: CLASS CHAT + WHATSAPP DIGEST (41.060 -> 49.035s) -->
+      <section class="clip scene" id="s6" data-start="41.06" data-duration="7.975">
+        <img class="bg-img" id="s6-bg" src="./assets/img/scene-06-chat.jpg" alt="" />
+        <div class="scrim-top"></div>
+        <div class="scrim-bottom"></div>
+
+        <div class="hero-box" id="s6-hero">
+          <div class="kicker kicker-green">◐ Quiet Mode Study Chat</div>
+          <h1 class="headline">No DMs. No noise.<br /><span class="headline-accent-coral">1-tap WhatsApp Digest.</span></h1>
+        </div>
+
+        <div class="chat-overlay">
+          <div class="channel-pills" id="s6-ch">
+            <div class="ch-pill active">#Doubts</div>
+            <div class="ch-pill">#Study Help</div>
+            <div class="ch-pill">#Exam Prep</div>
+          </div>
+          <div class="clay-card bento-row" id="s6-quiet" style="background: rgba(24, 21, 52, 0.92); color: #ffffff; border-color: rgba(167, 139, 250, 0.55)">
+            <div>
+              <div style="font-size: 22px; font-weight: 800; color: #c4b5fd; text-transform: uppercase">Focus Shield</div>
+              <div style="font-size: 34px; font-weight: 800; margin-top: 4px">Quiet Mode: ON</div>
+            </div>
+            <div class="check-dot" style="background: #7c3aed; font-size: 30px">◐</div>
+          </div>
+          <div class="clay-card bento-row" id="s6-wa" style="border-color: #22c55e">
+            <div>
+              <div style="font-size: 22px; font-weight: 800; color: #16a34a; text-transform: uppercase">WhatsApp Ready</div>
+              <div style="font-size: 33px; font-weight: 800; margin-top: 4px">Evening Digest copied!</div>
+            </div>
+            <div class="check-dot" style="background: #16a34a">↗</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCENE 7: CTA FINALE (49.035 -> 60.0s) -->
+      <section class="clip scene" id="s7" data-start="49.035" data-duration="10.965">
+        <img class="bg-img" id="s7-bg" src="./assets/img/scene-07-cta.jpg" alt="" />
+        <div class="scrim-soft-light"></div>
+        <div class="scrim-bottom"></div>
+
+        <div class="cta-phone-inner" id="s7-phone">
+          <div class="cta-logo" id="s7-logo"><img src="./assets/img/logo-mark.png" alt="" /></div>
+          <div>
+            <div style="font-size: 50px; font-weight: 800; color: #ffffff; text-shadow: 0 6px 24px rgba(30, 27, 75, 0.35); letter-spacing: -0.03em">ClassPulse</div>
+            <div style="font-size: 21px; font-weight: 800; color: #fff8ee; margin-top: 6px; letter-spacing: 0.04em; text-transform: uppercase">100% Free · Zero Ads</div>
+          </div>
+          <div class="cta-code-card" id="s7-code">
+            <div style="font-size: 18px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em">Try Live Demo Code</div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 50px; font-weight: 800; color: #5b5ce6; letter-spacing: 0.05em; margin-top: 6px">10-DEMO</div>
+          </div>
+          <div class="cta-btn" id="s7-btn">classpulse-blond.vercel.app</div>
+        </div>
+      </section>
+
+      <!-- Synced Hinglish Captions (2 crisp beats per scene, synced to timeline.json) -->
+      <div id="caption-wrap">
+        <div class="cap-pill" id="cap-1a">Bhai, 2 din chhutti kya li — <span class="cap-hi">400+ unread</span> messages!</div>
+        <div class="cap-pill" id="cap-1b">Homework kahan? Kal ka test kya? <span class="cap-hi">Kuch samajh nahi!</span></div>
+
+        <div class="cap-pill" id="cap-2a">Isliye banaya <span class="cap-teal">ClassPulse</span> — poori class ka shared brain!</div>
+        <div class="cap-pill" id="cap-2b">No login, no password — bas <span class="cap-hi">1 six-digit code!</span></div>
+
+        <div class="cap-pill" id="cap-3a">Timetable photo ek baar scan — <span class="cap-teal">bina DB save kiye!</span></div>
+        <div class="cap-pill" id="cap-3b">Absent the? <span class="cap-hi">1-tap Absent Catch-Up</span> sab dikha dega!</div>
+
+        <div class="cap-pill" id="cap-4a"><span class="cap-hi">Deadline Radar</span> batata hai kal kya due hai,</div>
+        <div class="cap-pill" id="cap-4b">aur <span class="cap-teal">Bag Packer</span> batata hai kaunsi books rakhni hain!</div>
+
+        <div class="cap-pill" id="cap-5a">Chapter PDF daalo, seconds mein <span class="cap-hi">practice quiz ready!</span></div>
+        <div class="cap-pill" id="cap-5b"><span class="cap-teal">Offline mode</span> mein bhi, ya class ki shared API key se!</div>
+
+        <div class="cap-pill" id="cap-6a">No DMs, no noise — <span class="cap-teal">Quiet Mode</span> on when studying!</div>
+        <div class="cap-pill" id="cap-6b">Aur shaam ko 1-tap <span class="cap-hi">WhatsApp Digest</span> group mein bhejo!</div>
+
+        <div class="cap-pill" id="cap-7a"><span class="cap-teal">Bilkul FREE, zero ads!</span> Abhi try karo:</div>
+        <div class="cap-pill" id="cap-7b">Code <span class="cap-hi">10-DEMO</span> · WhatsApp chaos khatam karo!</div>
+      </div>
+    </div>
+
+    <script src="./assets/vendor/gsap.min.js"></script>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Smooth full-reel progress bar (0 -> 100% over 60s)
+      tl.to('#progress-fill', { width: '100%', duration: 60, ease: 'none' }, 0);
+
+      // HyperFrames natively manages clip visibility from data-start / data-duration —
+      // never animate visibility/autoAlpha on clip <section> elements directly!
+      function showScene(_id, start, _end, tagText) {
+        tl.set('#hud-tag', { innerText: tagText }, start);
+      }
+
+      // Helper for crisp caption swap
+      function showCap(id, start, end) {
+        tl.fromTo(
+          id,
+          { autoAlpha: 0, y: 24, scale: 0.96 },
+          { autoAlpha: 1, y: 0, scale: 1, duration: 0.28, ease: 'back.out(1.4)' },
+          start
+        );
+        tl.to(id, { autoAlpha: 0, y: -10, duration: 0.2, ease: 'power2.in' }, end - 0.18);
+      }
+
+      // --- SCENE 1: HOOK (0.0 -> 8.965s) ---
+      showScene('#s1', 0, 8.965, 'THE PROBLEM');
+      tl.fromTo('#s1-bg', { scale: 1.02 }, { scale: 1.12, y: -20, duration: 8.965, ease: 'none' }, 0);
+      tl.fromTo('#s1-hero', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 0.12);
+      tl.fromTo('#s1-b1', { x: -70, opacity: 0, scale: 0.9 }, { x: 0, opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.6)' }, 1.2);
+      tl.fromTo('#s1-b2', { x: 70, opacity: 0, scale: 0.9 }, { x: 0, opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.6)' }, 2.7);
+      tl.fromTo('#s1-b3', { x: -70, opacity: 0, scale: 0.9 }, { x: 0, opacity: 1, scale: 1, duration: 0.4, ease: 'back.out(1.6)' }, 4.2);
+      // Slight shake at 5.6s for anxiety emphasis
+      tl.to('#s1-b2', { x: -12, duration: 0.08, repeat: 5, yoyo: true, ease: 'sine.inOut' }, 5.6);
+      showCap('#cap-1a', 0.3, 4.45);
+      showCap('#cap-1b', 4.5, 8.76);
+
+      // --- SCENE 2: REVEAL (8.965 -> 17.876s) ---
+      showScene('#s2', 8.965, 17.876, 'INTRODUCING');
+      tl.fromTo('#s2-bg', { scale: 1.08, y: 12 }, { scale: 1.01, y: -12, duration: 8.911, ease: 'none' }, 8.965);
+      tl.fromTo('#s2-hero', { y: 45, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 9.05);
+      tl.fromTo('#s2-p1', { scale: 0.7, y: 24, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: 0.38, ease: 'back.out(1.8)' }, 12.1);
+      tl.fromTo('#s2-p2', { scale: 0.7, y: 24, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: 0.38, ease: 'back.out(1.8)' }, 12.7);
+      tl.fromTo('#s2-p3', { scale: 0.7, y: 24, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: 0.38, ease: 'back.out(1.8)' }, 13.3);
+      tl.fromTo('#s2-code', { y: 60, opacity: 0, scale: 0.9 }, { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(1.5)' }, 14.3);
+      showCap('#cap-2a', 9.16, 13.3);
+      showCap('#cap-2b', 13.35, 17.65);
+
+      // --- SCENE 3: TIMETABLE SCAN (17.876 -> 26.238s) ---
+      showScene('#s3', 17.876, 26.238, 'AI SCANNER');
+      tl.fromTo('#s3-bg', { scale: 1.02 }, { scale: 1.1, y: -16, duration: 8.362, ease: 'none' }, 17.876);
+      tl.fromTo('#s3-hero', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 18.0);
+      tl.fromTo('#s3-priv', { scale: 0.8, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(1.6)' }, 19.6);
+      tl.fromTo('#s3-tt', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 18.5);
+      // Sweeping scanner laser across the timetable card
+      tl.fromTo('#s3-beam', { y: 0 }, { y: 315, duration: 1.6, repeat: 2, yoyo: true, ease: 'sine.inOut' }, 18.9);
+      showCap('#cap-3a', 18.08, 22.3);
+      showCap('#cap-3b', 22.35, 26.0);
+
+      // --- SCENE 4: RADAR & BAG PACKER (26.238 -> 32.748s) ---
+      showScene('#s4', 26.238, 32.748, 'DAILY CALM');
+      tl.fromTo('#s4-bg', { scale: 1.08 }, { scale: 1.01, y: -14, duration: 6.51, ease: 'none' }, 26.238);
+      tl.fromTo('#s4-hero', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 26.35);
+      tl.fromTo('#s4-c1', { x: -60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'back.out(1.5)' }, 26.9);
+      tl.fromTo('#s4-c2', { x: 60, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'back.out(1.5)' }, 28.6);
+      showCap('#cap-4a', 26.44, 29.4);
+      showCap('#cap-4b', 29.45, 32.5);
+
+      // --- SCENE 5: PDF -> QUIZ STUDIO (32.748 -> 41.060s) ---
+      showScene('#s5', 32.748, 41.06, 'EXAM PREP');
+      tl.fromTo('#s5-bg', { scale: 1.02 }, { scale: 1.1, y: -16, duration: 8.312, ease: 'none' }, 32.748);
+      tl.fromTo('#s5-hero', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 32.85);
+      tl.fromTo('#s5-card', { y: 70, opacity: 0, scale: 0.94 }, { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(1.4)' }, 33.4);
+      tl.fromTo('#s5-o2', { scale: 1 }, { scale: 1.04, duration: 0.35, repeat: 1, yoyo: true, ease: 'power2.out' }, 35.8);
+      showCap('#cap-5a', 32.95, 36.8);
+      showCap('#cap-5b', 36.85, 40.82);
+
+      // --- SCENE 6: CLASS CHAT & WHATSAPP DIGEST (41.060 -> 49.035s) ---
+      showScene('#s6', 41.06, 49.035, 'FOCUS + SHARE');
+      tl.fromTo('#s6-bg', { scale: 1.08 }, { scale: 1.01, y: -10, duration: 7.975, ease: 'none' }, 41.06);
+      tl.fromTo('#s6-hero', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 41.18);
+      tl.fromTo('#s6-ch', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 41.7);
+      tl.fromTo('#s6-quiet', { x: -55, opacity: 0 }, { x: 0, opacity: 1, duration: 0.42, ease: 'back.out(1.5)' }, 43.2);
+      tl.fromTo('#s6-wa', { x: 55, opacity: 0 }, { x: 0, opacity: 1, duration: 0.42, ease: 'back.out(1.5)' }, 45.2);
+      showCap('#cap-6a', 41.26, 45.0);
+      showCap('#cap-6b', 45.05, 48.8);
+
+      // --- SCENE 7: CTA FINALE (49.035 -> 60.0s) ---
+      showScene('#s7', 49.035, 60, 'TRY IT FREE');
+      tl.fromTo('#s7-bg', { scale: 1.06 }, { scale: 1.0, duration: 10.965, ease: 'power1.out' }, 49.035);
+      tl.fromTo('#s7-logo', { scale: 0.4, rotation: -12, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.55, ease: 'back.out(2.0)' }, 49.2);
+      tl.fromTo('#s7-phone', { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 49.15);
+      tl.fromTo('#s7-code', { scale: 0.8, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, ease: 'back.out(1.7)' }, 51.0);
+      tl.fromTo('#s7-btn', { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'back.out(1.5)' }, 52.2);
+      tl.to('#s7-code', { scale: 1.05, duration: 0.6, repeat: 4, yoyo: true, ease: 'sine.inOut' }, 53.5);
+      showCap('#cap-7a', 49.24, 53.6);
+      showCap('#cap-7b', 53.65, 59.4);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines['root'] = tl;
+    </script>
+  </body>
+</html>

@@ -1056,11 +1056,11 @@ export function App() {
                 if (isAppMode) setShowClassSwitcher(true);
                 else navigate({ name: 'landing' }, '/');
               }}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold shadow-sm"
-              style={{ background: 'var(--cp-grad-brand)', color: 'var(--cp-on-accent)' }}
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[11px] shadow-sm"
+              style={{ background: '#4A4DE6' }}
               aria-label={isAppMode ? 'Open class switcher' : 'Back to ClassPulse home'}
             >
-              CP
+              <img src="/logo-mark.png" alt="" className="h-[114%] w-[114%] max-w-none object-cover" />
             </button>
             <div className="min-w-0">
               {myClasses.length > 1 || isAppMode || savedProfiles.length > 1 ? (
