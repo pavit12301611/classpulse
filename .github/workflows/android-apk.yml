@@ -124,10 +124,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 ClassPulse.apk --clobber
+          TAG="v1.1.0"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" ClassPulse.apk --clobber
           else
-            gh release create v1.0.0 ClassPulse.apk \
-              --title "ClassPulse Android App v1.0.0" \
-              --notes "Direct installable Android APK wrapping https://classpulse-blond.vercel.app with full feature parity, Privacy Policy, camera/gallery uploads, external WhatsApp sharing, offline retry screen, and zero trackers/ads."
+            gh release create "$TAG" ClassPulse.apk \
+              --title "ClassPulse Android App $TAG" \
+              --notes "Native app-mode Android APK: one-time Privacy Policy confirmation, direct Create/Join flow, auto-opens your last active class every launch, built-in class & sibling switcher, zero trackers/ads."
           fi

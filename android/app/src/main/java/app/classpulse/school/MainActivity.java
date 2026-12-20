@@ -20,7 +20,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
-    private static final String APP_URL = "https://classpulse-blond.vercel.app";
+    private static final String APP_URL = "https://classpulse-blond.vercel.app/?app=1";
     private static final String ALLOWED_HOST = "classpulse-blond.vercel.app";
     private static final int FILE_CHOOSER_REQ = 1001;
 
@@ -33,6 +33,10 @@ public class MainActivity extends Activity {
         applySystemBars();
 
         webView = new WebView(this);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        boolean darkMode = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+            == Configuration.UI_MODE_NIGHT_YES;
+        webView.setBackgroundColor(Color.parseColor(darkMode ? "#131626" : "#EEF1F8"));
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
@@ -50,7 +54,7 @@ public class MainActivity extends Activity {
 
         String ua = settings.getUserAgentString();
         if (ua != null && !ua.contains("ClassPulseAPK")) {
-            settings.setUserAgentString(ua + " ClassPulseAPK/1.0");
+            settings.setUserAgentString(ua + " ClassPulseAPK/1.1");
         }
 
         webView.setWebViewClient(new WebViewClient() {
@@ -210,5 +214,10 @@ public class MainActivity extends Activity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         applySystemBars();
+        if (webView != null) {
+            boolean dark = (newConfig.uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+            webView.setBackgroundColor(Color.parseColor(dark ? "#131626" : "#EEF1F8"));
+        }
     }
 }

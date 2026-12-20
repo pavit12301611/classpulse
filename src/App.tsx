@@ -47,6 +47,7 @@ import {
   readCachedClassSnapshot,
   requestPersistentStorage,
   safeGetLocal,
+  safeRemoveLocal,
   safeSetLocal,
 } from './lib/storage';
 import { getSupabase, subscribeToClassChannel } from './lib/supabase';
@@ -57,7 +58,10 @@ import { JoinCreateView } from './views/JoinView';
 import { LandingView } from './views/LandingView';
 import { ChangelogSheet, FeedbackSheet, PrivacyView, TermsView } from './views/StaticPages';
 
-// Lazy-load secondary class tabs & heavy modals so initial load stays ultra-fast on 3G/4G
+// Lazy-load secondary class tabs, native app welcome screen & heavy modals
+const AppWelcomeView = lazy(() =>
+  import('./views/AppWelcomeView').then((m) => ({ default: m.AppWelcomeView })),
+);
 const ClassBrainModal = lazy(() => import('./components/class/ClassBrainModal'));
 const AbsentCatchUpModal = lazy(() =>
   import('./components/class/AbsentCatchUpModal').then((m) => ({ default: m.AbsentCatchUpModal })),
@@ -139,10 +143,33 @@ function parseRoute(): Route {
   return { name: 'not-found', path };
 }
 
+const APP_PRIVACY_KEY = 'cp.v1.appPrivacyAccepted';
+const LAST_CLASS_KEY = 'cp.v1.lastActiveClassId';
+const APP_MODE_KEY = 'cp.v1.isAppMode';
+
+function detectAppMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  const fromQuery = params.get('app') === '1';
+  const fromUa = navigator.userAgent.includes('ClassPulseAPK');
+  const fromStandalone =
+    window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  if (fromQuery || fromUa || fromStandalone) {
+    safeSetLocal(APP_MODE_KEY, '1');
+    return true;
+  }
+  return false;
+}
+
 export function App() {
   const { t } = useI18n();
   const online = useOnlineStatus();
 
+  const [isAppMode] = useState<boolean>(() => detectAppMode());
+  const [privacyAccepted, setPrivacyAccepted] = useState<boolean>(
+    () => safeGetLocal(APP_PRIVACY_KEY) === '1',
+  );
   const [route, setRoute] = useState<Route>(() => parseRoute());
   const [tab, setTab] = useState<JumpTab>('home');
   const [userId, setUserId] = useState<string | null>(null);
@@ -363,6 +390,24 @@ export function App() {
       .catch(() => setMyClasses([]));
   }, [userId, online]);
 
+  // Remember last opened real/demo class so App Mode always opens straight back into it
+  useEffect(() => {
+    if (route.name === 'class' && route.classId) {
+      safeSetLocal(LAST_CLASS_KEY, route.classId);
+    }
+  }, [route]);
+
+  // In App Mode (ClassPulse.apk / standalone PWA), skip marketing homepage and jump
+  // straight into the last active class once Privacy Policy has been accepted.
+  useEffect(() => {
+    if (!isAppMode || !privacyAccepted || route.name !== 'landing') return;
+    const savedLast = safeGetLocal(LAST_CLASS_KEY);
+    const target = savedLast || savedProfiles[0]?.lastClassId || myClasses[0]?.id;
+    if (target) {
+      navigate({ name: 'class', classId: target }, `/c/${target}`);
+    }
+  }, [isAppMode, privacyAccepted, route.name, savedProfiles, myClasses, navigate]);
+
   // Load class snapshot with offline cache fallback + epoch guard
   const refreshClass = useCallback(
     async (classId: string, activeUserId: string | null) => {
@@ -493,6 +538,7 @@ export function App() {
 
   const handleSignOut = async () => {
     clearUndo();
+    safeRemoveLocal(LAST_CLASS_KEY);
     await signOutSession();
     setUserId(null);
     setUserEmail(null);
@@ -534,6 +580,7 @@ export function App() {
 
   const handleDeletedMyData = async () => {
     clearUndo();
+    safeRemoveLocal(LAST_CLASS_KEY);
     const uid = userId;
     if (uid) {
       for (const p of listSavedProfiles()) {
@@ -615,6 +662,41 @@ export function App() {
 
   // Top-level route views
   if (route.name === 'landing') {
+    if (isAppMode) {
+      return (
+        <>
+          <a href="#main-content" className="cp-skip-link">Skip to content</a>
+          <Suspense fallback={<TabFallback />}>
+            <AppWelcomeView
+              privacyAccepted={privacyAccepted}
+              onAcceptPrivacy={() => {
+                safeSetLocal(APP_PRIVACY_KEY, '1');
+                setPrivacyAccepted(true);
+              }}
+              onJoinWithCode={(code) =>
+                navigate({ name: 'join', mode: 'join', code }, `/join?code=${encodeURIComponent(code)}`)
+              }
+              onJoin={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
+              onCreate={() => navigate({ name: 'join', mode: 'create', code: '' }, '/join?mode=create')}
+              onTryDemo={handleTryDemo}
+              onOpenRecover={() => navigate({ name: 'fix-access' }, '/fix-access')}
+              onOpenPrivacy={() => navigate({ name: 'privacy' }, '/privacy')}
+              onOpenTerms={() => navigate({ name: 'terms' }, '/terms')}
+              myClasses={myClasses}
+              savedProfiles={savedProfiles}
+              onOpenClass={(cid) => {
+                setTab('home');
+                safeSetLocal(LAST_CLASS_KEY, cid);
+                navigate({ name: 'class', classId: cid }, `/c/${cid}`);
+              }}
+              onSwitchSavedProfile={handleSwitchSavedProfile}
+              busyDemo={busyDemo}
+            />
+          </Suspense>
+          {toastEl}
+        </>
+      );
+    }
     return (
       <>
         <a href="#main-content" className="cp-skip-link">Skip to content</a>
@@ -815,20 +897,23 @@ export function App() {
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
-              onClick={() => navigate({ name: 'landing' }, '/')}
+              onClick={() => {
+                if (isAppMode) setShowClassSwitcher(true);
+                else navigate({ name: 'landing' }, '/');
+              }}
               className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold shadow-sm"
               style={{ background: 'var(--cp-grad-brand)', color: 'var(--cp-on-accent)' }}
-              aria-label="Back to ClassPulse home"
+              aria-label={isAppMode ? 'Open class switcher' : 'Back to ClassPulse home'}
             >
               CP
             </button>
             <div className="min-w-0">
-              {myClasses.length > 1 ? (
+              {myClasses.length > 1 || isAppMode || savedProfiles.length > 1 ? (
                 <button
                   type="button"
                   onClick={() => setShowClassSwitcher(true)}
-                  className="flex max-w-full items-center gap-1 rounded-lg px-1 py-0.5 text-left transition hover:bg-black/5"
-                  aria-label="Switch class"
+                  className="flex max-w-full items-center gap-1 rounded-lg px-1 py-0.5 text-left transition active:scale-[0.98]"
+                  aria-label="Switch class or student"
                 >
                   <h1 className="truncate text-sm font-bold leading-tight sm:text-base">
                     {snapshot?.classRecord.name ?? 'Loading class...'}
@@ -1058,6 +1143,9 @@ export function App() {
                   onDeletedMyData={() => void handleDeletedMyData()}
                   onLeftOrDestroyed={(classId, msg) => {
                     clearUndo();
+                    if (safeGetLocal(LAST_CLASS_KEY) === classId) {
+                      safeRemoveLocal(LAST_CLASS_KEY);
+                    }
                     setMyClasses((prev) => prev.filter((c) => c.id !== classId));
                     for (const p of listSavedProfiles()) {
                       if (p.lastClassId === classId) removeLocalProfile(p.id);
@@ -1201,51 +1289,125 @@ export function App() {
         </Suspense>
       )}
 
-      <ModalSheet open={showClassSwitcher} title="Switch class" onClose={() => setShowClassSwitcher(false)}>
-        <div className="space-y-2">
-          {myClasses.map((c) => {
-            const active = c.id === snapshot?.classRecord.id;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => {
-                  setShowClassSwitcher(false);
-                  if (!active) {
-                    setTab('home');
-                    navigate({ name: 'class', classId: c.id }, `/c/${c.id}`);
-                  }
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left text-sm transition hover:opacity-90"
-                style={{
-                  borderColor: active ? 'var(--cp-copper-strong)' : 'var(--cp-border)',
-                  background: active ? 'var(--cp-grad-soft)' : 'var(--cp-surface-alt)',
-                }}
-              >
-                <span className="min-w-0">
-                  <strong className="block truncate">{c.name}</strong>
-                  <span className="block text-[11px] uppercase" style={{ color: 'var(--cp-muted)' }}>
-                    {c.my_role ?? 'member'}{c.is_showcase ? ' · demo' : ''}{c.archived_at ? ' · archived' : ''}
+      <ModalSheet open={showClassSwitcher} title="Switch class & student" onClose={() => setShowClassSwitcher(false)}>
+        <div className="space-y-3">
+          {myClasses.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>
+                Your classes
+              </p>
+              {myClasses.map((c) => {
+                const active = c.id === snapshot?.classRecord.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setShowClassSwitcher(false);
+                      if (!active) {
+                        setTab('home');
+                        safeSetLocal(LAST_CLASS_KEY, c.id);
+                        navigate({ name: 'class', classId: c.id }, `/c/${c.id}`);
+                      }
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-3 text-left text-sm"
+                    style={{
+                      borderColor: active ? 'var(--cp-copper-strong)' : 'var(--cp-border)',
+                      background: active ? 'var(--cp-grad-soft)' : 'var(--cp-surface-alt)',
+                    }}
+                  >
+                    <span className="min-w-0">
+                      <strong className="block truncate">{c.name}</strong>
+                      <span className="block text-[11px] uppercase" style={{ color: 'var(--cp-muted)' }}>
+                        {c.my_role ?? 'member'}{c.is_showcase ? ' · demo' : ''}{c.archived_at ? ' · archived' : ''}
+                      </span>
+                    </span>
+                    {active && (
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
+                        Active
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {savedProfiles.length > 1 && (
+            <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--cp-border)' }}>
+              <p className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>
+                Switch student / sibling
+              </p>
+              {savedProfiles.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setShowClassSwitcher(false);
+                    if (p.userId !== userId) void handleSwitchSavedProfile(p);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-left text-xs"
+                  style={{
+                    borderColor: p.userId === userId ? 'var(--cp-copper-strong)' : 'var(--cp-border)',
+                    background: p.userId === userId ? 'var(--cp-grad-soft)' : 'var(--cp-surface-alt)',
+                  }}
+                >
+                  <span className="min-w-0 truncate">
+                    <strong>{p.avatarEmoji} {p.displayName}</strong>
+                    <span className="ml-1.5" style={{ color: 'var(--cp-muted)' }}>· {p.lastClassName}</span>
                   </span>
-                </span>
-                {active && (
-                  <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
-                    Active
+                  <span className="shrink-0 font-bold" style={{ color: 'var(--cp-copper-strong)' }}>
+                    {p.userId === userId ? 'Active' : 'Switch →'}
                   </span>
-                )}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => {
-              setShowClassSwitcher(false);
-              navigate({ name: 'join', mode: 'join', code: '' }, '/join');
-            }}
-            className="cp-btn cp-btn-secondary mt-2 w-full text-xs"
-          >
-            + Join or create another class
-          </button>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setShowClassSwitcher(false);
+                navigate({ name: 'join', mode: 'join', code: '' }, '/join');
+              }}
+              className="cp-btn cp-btn-primary text-xs"
+            >
+              Join class
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowClassSwitcher(false);
+                navigate({ name: 'join', mode: 'create', code: '' }, '/join?mode=create');
+              }}
+              className="cp-btn cp-btn-gold text-xs"
+            >
+              Create class
+            </button>
+          </div>
+          <div className="flex items-center justify-between border-t pt-2.5 text-[11px] font-bold" style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setShowClassSwitcher(false);
+                navigate({ name: 'privacy' }, '/privacy');
+              }}
+              className="hover:underline"
+            >
+              Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowClassSwitcher(false);
+                void handleSignOut();
+              }}
+              className="hover:underline"
+            >
+              Sign out
+            </button>
+          </div>
         </div>
       </ModalSheet>
 
