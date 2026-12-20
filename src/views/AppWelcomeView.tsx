@@ -10,9 +10,13 @@ export function AppWelcomeView({
   onCreate,
   onTryDemo,
   onOpenAuth,
+  onOpenAccount,
   onOpenRecover,
   onOpenPrivacy,
   onOpenTerms,
+  userEmail,
+  authBanner,
+  onDismissAuthBanner,
   myClasses,
   savedProfiles,
   onOpenClass,
@@ -26,9 +30,13 @@ export function AppWelcomeView({
   onCreate: () => void;
   onTryDemo: () => void;
   onOpenAuth?: () => void;
+  onOpenAccount?: () => void;
   onOpenRecover: () => void;
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
+  userEmail?: string | null;
+  authBanner?: string | null;
+  onDismissAuthBanner?: () => void;
   myClasses: ClassRecord[];
   savedProfiles: SavedProfile[];
   onOpenClass: (classId: string) => void;
@@ -44,8 +52,23 @@ export function AppWelcomeView({
       id="main-content"
       className="cp-screen-in mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]"
     >
-      <div className="my-auto space-y-6">
-        {/* App Brand Mark */}
+      <div className="my-auto space-y-5">
+        {authBanner && (
+          <div
+            className="flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-bold"
+            style={{
+              background: 'var(--cp-success-soft)',
+              borderColor: 'color-mix(in srgb, var(--cp-success) 38%, transparent)',
+              color: 'var(--cp-success)',
+            }}
+            role="status"
+          >
+            <span className="min-w-0 break-all">✓ {authBanner}</span>
+            <button type="button" onClick={onDismissAuthBanner} className="shrink-0 underline">OK</button>
+          </div>
+        )}
+
+        {/* App Brand Mark + Account Status Pill */}
         <div className="flex flex-col items-center text-center">
           <span
             className="flex h-16 w-16 items-center justify-center text-xl font-black"
@@ -64,6 +87,27 @@ export function AppWelcomeView({
               ? 'Open your class or start a new one'
               : 'Your calm classroom desk'}
           </p>
+          {onOpenAccount && (
+            <button
+              type="button"
+              onClick={onOpenAccount}
+              className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold"
+              style={{
+                borderColor: userEmail
+                  ? 'color-mix(in srgb, var(--cp-success) 35%, transparent)'
+                  : 'var(--cp-border)',
+                background: userEmail ? 'var(--cp-success-soft)' : 'var(--cp-surface)',
+                color: userEmail ? 'var(--cp-success)' : 'var(--cp-muted)',
+              }}
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-full"
+                style={{ background: userEmail ? 'var(--cp-success)' : 'var(--cp-border-strong)' }}
+                aria-hidden="true"
+              />
+              <span className="truncate">{userEmail ? `Signed in: ${userEmail}` : 'Not signed in · Tap for account'}</span>
+            </button>
+          )}
         </div>
 
         {/* Step 1: One-time Privacy Policy Confirmation */}
@@ -236,8 +280,8 @@ export function AppWelcomeView({
             )}
 
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-bold" style={{ color: 'var(--cp-muted)' }}>
-              <button type="button" onClick={onOpenRecover} className="inline-flex items-center gap-1 hover:underline">
-                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Recover access
+              <button type="button" onClick={onOpenRecover} className="inline-flex items-center gap-1 underline" style={{ color: 'var(--cp-copper-strong)' }}>
+                <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Enter 12-char recovery code
               </button>
               <button type="button" onClick={onTryDemo} disabled={busyDemo} className="hover:underline">
                 {busyDemo ? 'Opening…' : 'Try 10-DEMO'}

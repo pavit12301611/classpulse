@@ -22,11 +22,14 @@ const APK_DOWNLOAD_URL = 'https://github.com/pavit12301611/classpulse/releases/l
 export function LandingView({
   savedProfiles,
   userEmail,
+  authBanner,
+  onDismissAuthBanner,
   myClasses,
   theme,
   onToggleTheme,
   onOpenAuth,
-  onSignOut,
+  onOpenAccount,
+  onOpenRecoveryCode,
   onCreate,
   onJoin,
   onJoinWithCode,
@@ -41,10 +44,14 @@ export function LandingView({
 }: {
   savedProfiles: SavedProfile[];
   userEmail: string | null;
+  authBanner?: string | null;
+  onDismissAuthBanner?: () => void;
   myClasses: ClassRecord[];
   theme: ThemeMode;
   onToggleTheme: () => void;
   onOpenAuth: () => void;
+  onOpenAccount: () => void;
+  onOpenRecoveryCode: () => void;
   onSignOut: () => void;
   onCreate: () => void;
   onJoin: () => void;
@@ -178,7 +185,15 @@ export function LandingView({
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             {userEmail ? (
-              <button type="button" onClick={onSignOut} className="cp-btn cp-btn-secondary min-h-[36px] px-3 text-xs sm:min-h-[38px]">Sign out</button>
+              <button
+                type="button"
+                onClick={onOpenAccount}
+                className="cp-btn cp-btn-secondary min-h-[36px] gap-1.5 px-3 text-xs sm:min-h-[38px]"
+                aria-label={`Account status: signed in as ${userEmail}`}
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: 'var(--cp-success)' }} aria-hidden="true" />
+                <span>Account</span>
+              </button>
             ) : (
               <button type="button" onClick={onOpenAuth} className="cp-btn cp-btn-primary min-h-[36px] px-3.5 text-xs sm:min-h-[38px]">Sign in</button>
             )}
@@ -187,6 +202,20 @@ export function LandingView({
       </header>
 
       <main id="main-content" className="mx-auto max-w-6xl space-y-5 px-3.5 pt-5 sm:space-y-8 sm:px-6 sm:pt-10">
+        {authBanner && (
+          <div
+            className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-bold sm:text-sm"
+            style={{
+              background: 'var(--cp-success-soft)',
+              borderColor: 'color-mix(in srgb, var(--cp-success) 38%, transparent)',
+              color: 'var(--cp-success)',
+            }}
+            role="status"
+          >
+            <span className="min-w-0 break-all">✓ {authBanner}</span>
+            <button type="button" onClick={onDismissAuthBanner} className="shrink-0 underline">OK</button>
+          </div>
+        )}
         {/* HERO BENTO — Airy, un-compressed across 320px phones to wide desktops */}
         <section className="grid gap-4 sm:gap-5 lg:grid-cols-12 lg:items-stretch">
           <div
@@ -259,7 +288,25 @@ export function LandingView({
                 </button>
               )}
 
-              <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1 text-[11px] font-bold" style={{ color: 'var(--cp-muted)' }}>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-[11px] font-bold" style={{ color: 'var(--cp-muted)' }}>
+                <button
+                  type="button"
+                  onClick={onOpenRecoveryCode}
+                  className="underline hover:opacity-80"
+                  style={{ color: 'var(--cp-copper-strong)' }}
+                >
+                  Have a 12-char recovery code?
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenAccount}
+                  className="underline hover:opacity-80"
+                >
+                  {userEmail ? `Signed in (${userEmail.split('@')[0]})` : 'Account status'}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-0.5 text-[11px] font-bold" style={{ color: 'var(--cp-muted)' }}>
                 <span>✓ Zero signup wall</span>
                 <span>✓ Shared-phone friendly</span>
                 <span>✓ Works with WhatsApp</span>

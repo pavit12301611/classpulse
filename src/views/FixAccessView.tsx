@@ -14,16 +14,18 @@ import { formatRecoveryCode, isValidRecoveryCode } from '../lib/code';
  */
 export function FixAccessView({
   reason,
+  initialTab = 'code',
   onRecovered,
   onContinueFresh,
   onBack,
 }: {
   reason?: string;
+  initialTab?: 'email' | 'code';
   onRecovered: (userId: string, msg: string) => void;
   onContinueFresh: () => void;
   onBack: () => void;
 }) {
-  const [tab, setTab] = useState<'email' | 'code'>('email');
+  const [tab, setTab] = useState<'email' | 'code'>(initialTab);
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -109,24 +111,24 @@ export function FixAccessView({
           <button
             type="button"
             onClick={() => { setTab('email'); setError(null); }}
-            className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-md text-sm font-semibold"
+            className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold sm:text-sm"
             style={{
               background: tab === 'email' ? 'var(--cp-surface)' : 'transparent',
               color: tab === 'email' ? 'var(--cp-ink)' : 'var(--cp-muted)',
             }}
           >
-            <Mail className="h-4 w-4" aria-hidden="true" /> Email code
+            <Mail className="h-4 w-4 shrink-0" aria-hidden="true" /> Email OTP
           </button>
           <button
             type="button"
             onClick={() => { setTab('code'); setError(null); }}
-            className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-md text-sm font-semibold"
+            className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-md px-2 text-xs font-semibold sm:text-sm"
             style={{
               background: tab === 'code' ? 'var(--cp-surface)' : 'transparent',
               color: tab === 'code' ? 'var(--cp-ink)' : 'var(--cp-muted)',
             }}
           >
-            <KeyRound className="h-4 w-4" aria-hidden="true" /> Recovery code
+            <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" /> 12-char code
           </button>
         </div>
 
