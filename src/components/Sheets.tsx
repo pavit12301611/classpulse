@@ -21,6 +21,8 @@ export function ModalSheet({
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
@@ -32,6 +34,8 @@ export function ModalSheet({
     const frame = window.requestAnimationFrame(() => {
       const root = dialogRef.current;
       if (!root) return;
+      // Only move initial focus if focus is not already inside the dialog
+      if (root.contains(document.activeElement)) return;
       const first = root.querySelector<HTMLElement>(FOCUSABLE);
       (first ?? root).focus();
     });
@@ -39,7 +43,7 @@ export function ModalSheet({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab' || !dialogRef.current) return;
@@ -71,7 +75,9 @@ export function ModalSheet({
       document.body.style.overflow = prevOverflow;
       triggerRef.current?.focus();
     };
-  }, [open, onClose]);
+    // Depend ONLY on `open` — inline `onClose` callbacks change every keystroke/re-render
+    // and previously stole focus & dismissed mobile keyboards after every single letter!
+  }, [open]);
 
   if (!open || typeof document === 'undefined') return null;
 

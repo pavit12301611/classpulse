@@ -249,4 +249,11 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     const css = readFileSync(resolve('src/index.css'), 'utf8');
     expect(css).toContain('white-space: normal;');
   });
+
+  it('prevents ModalSheet focus stealing on every keystroke (depends only on open, uses onCloseRef)', () => {
+    const sheets = readFileSync(resolve('src/components/Sheets.tsx'), 'utf8');
+    expect(sheets).toContain('onCloseRef');
+    expect(sheets).toContain('}, [open]);');
+    expect(sheets).not.toContain('}, [open, onClose]);');
+  });
 });
