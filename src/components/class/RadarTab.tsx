@@ -16,6 +16,7 @@ export function RadarTab({
   readOnly,
   onRefresh,
   onToast,
+  onOfferUndo,
 }: {
   snapshot: ClassSnapshot;
   clock: ServerClock;
@@ -24,6 +25,7 @@ export function RadarTab({
   readOnly: boolean;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
+  onOfferUndo?: (label: string, undo: () => Promise<void>) => void;
 }) {
   const { t } = useI18n();
   const [showAdd, setShowAdd] = useState(false);
@@ -223,9 +225,24 @@ export function RadarTab({
                     <button
                       type="button"
                       onClick={async () => {
+                        const backup = { ...assignment };
                         await deleteAssignment(assignment.id);
                         await onRefresh();
-                        onToast('Removed assignment.');
+                        if (onOfferUndo && userId) {
+                          onOfferUndo(`Removed "${backup.title}"`, async () => {
+                            await createAssignment({
+                              classId: snapshot.classRecord.id,
+                              userId,
+                              subject: backup.subject,
+                              title: backup.title,
+                              details: backup.details ?? '',
+                              dueAtIso: backup.due_at,
+                            });
+                            await onRefresh();
+                          });
+                        } else {
+                          onToast('Removed assignment.');
+                        }
                       }}
                       className="rounded-lg p-2"
                       style={{ color: 'var(--cp-danger)' }}

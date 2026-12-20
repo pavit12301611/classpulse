@@ -647,3 +647,10 @@ export async function leaveClassRpc(classId: string): Promise<void> {
   const { error } = await sb.rpc('leave_class', { p_class_id: classId });
   if (error) throw new Error(error.message);
 }
+
+export async function deleteMyAccountDataRpc(): Promise<void> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Supabase is not configured');
+  const { error } = await sb.rpc('delete_my_account_data');
+  if (error) throw new Error(error.message);
+}

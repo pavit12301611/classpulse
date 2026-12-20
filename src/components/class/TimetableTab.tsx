@@ -25,6 +25,7 @@ export function TimetableTab({
   readOnly,
   onRefresh,
   onToast,
+  onOfferUndo,
 }: {
   snapshot: ClassSnapshot;
   clock: ServerClock;
@@ -33,6 +34,7 @@ export function TimetableTab({
   readOnly: boolean;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
+  onOfferUndo?: (label: string, undo: () => Promise<void>) => void;
 }) {
   const { t } = useI18n();
   const nowMs = getTrustedNowMs(clock);
@@ -218,9 +220,26 @@ export function TimetableTab({
                 <button
                   type="button"
                   onClick={async () => {
+                    const backup = { ...ov };
                     await deleteDayOverride(ov.id);
                     await onRefresh();
-                    onToast('Override removed.');
+                    if (onOfferUndo && userId) {
+                      onOfferUndo(`Removed ${backup.kind} override`, async () => {
+                        await createDayOverride({
+                          classId: snapshot.classRecord.id,
+                          userId,
+                          date: backup.date,
+                          kind: backup.kind,
+                          periodIndex: backup.period_index,
+                          subject: backup.subject ?? '',
+                          teacher: backup.teacher ?? '',
+                          room: backup.room ?? '',
+                        });
+                        await onRefresh();
+                      });
+                    } else {
+                      onToast('Override removed.');
+                    }
                   }}
                   className="rounded p-1.5"
                   aria-label="Remove override"
@@ -306,9 +325,26 @@ export function TimetableTab({
                     <button
                       type="button"
                       onClick={async () => {
+                        const backup = { ...base };
                         await deleteTimetablePeriod(base.id);
                         await onRefresh();
-                        onToast('Period deleted.');
+                        if (onOfferUndo && userId) {
+                          onOfferUndo(`Deleted ${backup.subject} (P${p.index + 1})`, async () => {
+                            await upsertTimetablePeriod({
+                              classId: snapshot.classRecord.id,
+                              userId,
+                              weekday: backup.weekday,
+                              startTime: backup.start_time,
+                              endTime: backup.end_time,
+                              subject: backup.subject,
+                              teacher: backup.teacher ?? '',
+                              room: backup.room ?? '',
+                            });
+                            await onRefresh();
+                          });
+                        } else {
+                          onToast('Period deleted.');
+                        }
                       }}
                       className="rounded-lg p-2 hover:opacity-80"
                       style={{ color: 'var(--cp-danger)' }}

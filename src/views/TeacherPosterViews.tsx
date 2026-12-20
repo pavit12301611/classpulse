@@ -32,10 +32,13 @@ export function TeacherQuickView({
 
       <header className="mb-6 border-b pb-4" style={{ borderColor: 'var(--cp-border)' }}>
         <p className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--cp-copper-strong)' }}>
-          Teacher Quick View · Read-only
+          Teacher Quick View · Read-only · Members only
         </p>
         <h1 className="text-3xl font-extrabold">{snapshot.classRecord.name}</h1>
         <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>{formatIstDateLabel(todayStr)}</p>
+        <p className="no-print mt-1 text-xs" style={{ color: 'var(--cp-muted)' }}>
+          Protected by class RLS — non-members must join with the class code first (creator can mark them as <strong>teacher</strong> in Settings → Members).
+        </p>
       </header>
 
       <section className="mb-6">

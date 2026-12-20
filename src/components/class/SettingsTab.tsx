@@ -21,6 +21,7 @@ import {
   approveJoinRequestRpc,
   archiveAndCloneSessionRpc,
   createRecoveryCodeRpc,
+  deleteMyAccountDataRpc,
   destroyClassRpc,
   getClassJoinCodeRpc,
   leaveClassRpc,
@@ -58,7 +59,10 @@ export function SettingsTab({
   onOpenFeedback,
   onRefresh,
   onSwitchProfile,
+  onSwitchSavedProfile,
+  onForgetSavedProfile,
   onLeftOrDestroyed,
+  onDeletedMyData,
   onToast,
 }: {
   snapshot: ClassSnapshot;
@@ -78,7 +82,10 @@ export function SettingsTab({
   onOpenFeedback: () => void;
   onRefresh: () => Promise<void>;
   onSwitchProfile: () => void;
+  onSwitchSavedProfile: (profile: SavedProfile) => Promise<void>;
+  onForgetSavedProfile: (profileId: string) => void;
   onLeftOrDestroyed: (classId: string, msg: string) => void;
+  onDeletedMyData: () => void;
   onToast: (msg: string) => void;
 }) {
   const { t, lang, setLang } = useI18n();
@@ -96,6 +103,8 @@ export function SettingsTab({
   const [showDestroyModal, setShowDestroyModal] = useState(false);
   const [destroyConfirmText, setDestroyConfirmText] = useState('');
   const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const [showDeleteDataModal, setShowDeleteDataModal] = useState(false);
+  const [showSwitchModal, setShowSwitchModal] = useState(false);
   const [newSessionName, setNewSessionName] = useState(`${snapshot.classRecord.name} (New Term)`);
   const [busy, setBusy] = useState(false);
 
@@ -493,8 +502,8 @@ export function SettingsTab({
             Privacy policy
           </button>
           {savedProfiles.length > 0 && (
-            <button type="button" onClick={onSwitchProfile} className="cp-btn cp-btn-secondary justify-start text-xs">
-              Switch class / student
+            <button type="button" onClick={() => setShowSwitchModal(true)} className="cp-btn cp-btn-secondary justify-start text-xs">
+              Switch student / sibling ({savedProfiles.length})
             </button>
           )}
         </div>
@@ -545,6 +554,14 @@ export function SettingsTab({
               <LogOut className="h-4 w-4" aria-hidden="true" /> Leave this class
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setShowDeleteDataModal(true)}
+            className="cp-btn cp-btn-secondary w-full justify-center text-xs font-bold"
+            style={{ color: 'var(--cp-danger)' }}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete my personal data &amp; sign out
+          </button>
         </section>
       )}
 
@@ -668,6 +685,109 @@ export function SettingsTab({
               style={{ background: 'var(--cp-danger)', color: 'var(--cp-on-accent)' }}
             >
               {busy ? 'Leaving...' : 'Leave class'}
+            </button>
+          </div>
+        </div>
+      </ModalSheet>
+      <ModalSheet open={showSwitchModal} title="Switch student / sibling" onClose={() => setShowSwitchModal(false)}>
+        <div className="space-y-2.5">
+          <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+            Shared-phone switcher: switches your real login session safely and blocks the previous sibling&apos;s pending writes.
+          </p>
+          {savedProfiles.map((p) => {
+            const active = p.userId === userId;
+            return (
+              <div
+                key={p.id}
+                className="flex items-center justify-between gap-2 rounded-xl border p-2.5 text-xs"
+                style={{
+                  borderColor: active ? 'var(--cp-copper-strong)' : 'var(--cp-border)',
+                  background: active ? 'var(--cp-grad-soft)' : 'var(--cp-surface-alt)',
+                }}
+              >
+                <div className="min-w-0">
+                  <strong className="block truncate">{p.avatarEmoji} {p.displayName}</strong>
+                  <span className="block truncate" style={{ color: 'var(--cp-muted)' }}>{p.lastClassName}</span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {active ? (
+                    <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
+                      Active
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        try {
+                          setShowSwitchModal(false);
+                          await onSwitchSavedProfile(p);
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="cp-btn cp-btn-primary min-h-[34px] px-3 text-xs"
+                    >
+                      Switch
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onForgetSavedProfile(p.id)}
+                    className="rounded-lg p-1.5"
+                    style={{ color: 'var(--cp-danger)' }}
+                    aria-label={`Remove ${p.displayName} from this phone`}
+                    title="Forget from this phone"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => {
+              setShowSwitchModal(false);
+              onSwitchProfile();
+            }}
+            className="cp-btn cp-btn-secondary w-full text-xs"
+          >
+            + Add / join as another student
+          </button>
+        </div>
+      </ModalSheet>
+
+      <ModalSheet open={showDeleteDataModal} title="Delete my personal data?" onClose={() => setShowDeleteDataModal(false)}>
+        <div className="space-y-3.5">
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--cp-muted)' }}>
+            Erases your non-creator class memberships, homework completions, quiz attempts, recovery codes, AI usage logs, doubt upvotes, and feedback rows, then signs you out on this device.
+            {isCreator && ' Because you own this class, transfer ownership or destroy it first.'}
+          </p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setShowDeleteDataModal(false)} className="cp-btn cp-btn-secondary flex-1">
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await deleteMyAccountDataRpc();
+                  setShowDeleteDataModal(false);
+                  onDeletedMyData();
+                } catch (err) {
+                  onToast(err instanceof Error ? err.message : 'Could not delete personal data.');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="cp-btn flex-1 font-bold"
+              style={{ background: 'var(--cp-danger)', color: 'var(--cp-on-accent)' }}
+            >
+              {busy ? 'Deleting...' : 'Delete & sign out'}
             </button>
           </div>
         </div>

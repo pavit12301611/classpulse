@@ -24,6 +24,7 @@ export function NotesNoticesTab({
   readOnly,
   onRefresh,
   onToast,
+  onOfferUndo,
 }: {
   snapshot: ClassSnapshot;
   userId: string | null;
@@ -31,6 +32,7 @@ export function NotesNoticesTab({
   readOnly: boolean;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
+  onOfferUndo?: (label: string, undo: () => Promise<void>) => void;
 }) {
   const { t } = useI18n();
   const [subTab, setSubTab] = useState<'notices' | 'notes'>('notices');
@@ -256,9 +258,24 @@ export function NotesNoticesTab({
                         <button
                           type="button"
                           onClick={async () => {
+                            const backup = { ...n };
                             await deleteNotice(n.id);
                             await onRefresh();
-                            onToast('Notice deleted.');
+                            if (onOfferUndo && userId) {
+                              onOfferUndo(`Deleted notice "${backup.title}"`, async () => {
+                                await createNotice({
+                                  classId: snapshot.classRecord.id,
+                                  userId,
+                                  title: backup.title,
+                                  body: backup.body,
+                                  pinned: backup.pinned,
+                                  linkUrl: backup.link_url ?? '',
+                                });
+                                await onRefresh();
+                              });
+                            } else {
+                              onToast('Notice deleted.');
+                            }
                           }}
                           className="rounded-lg p-2"
                           style={{ color: 'var(--cp-danger)' }}

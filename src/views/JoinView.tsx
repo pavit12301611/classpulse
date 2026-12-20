@@ -15,6 +15,7 @@ export function JoinCreateView({
   onSuccess,
   onBack,
   onOpenRecover,
+  onSwitchSavedProfile,
 }: {
   initialMode: 'join' | 'create';
   prefillCode: string;
@@ -22,6 +23,7 @@ export function JoinCreateView({
   onSuccess: (info: { classId: string; className: string; displayName: string; emoji: string; createdCode?: string; userId: string }) => void;
   onBack: () => void;
   onOpenRecover: () => void;
+  onSwitchSavedProfile: (profile: SavedProfile) => Promise<void>;
 }) {
   const online = useOnlineStatus();
   const [mode, setMode] = useState<'join' | 'create'>(initialMode);
@@ -261,8 +263,38 @@ export function JoinCreateView({
         </div>
 
         {savedProfiles.length > 0 && (
-          <div className="mt-4 border-t pt-3 text-xs" style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}>
-            Saved on this device: {savedProfiles.map((p) => `${p.avatarEmoji} ${p.displayName}`).join(' · ')}
+          <div className="mt-4 space-y-2 border-t pt-3" style={{ borderColor: 'var(--cp-border)' }}>
+            <p className="text-xs font-bold" style={{ color: 'var(--cp-muted)' }}>
+              Switch student / sibling saved on this phone:
+            </p>
+            <div className="space-y-1.5">
+              {savedProfiles.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError(null);
+                    try {
+                      await onSwitchSavedProfile(p);
+                    } catch (err) {
+                      setError(friendlyAuthError(err));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-xs transition hover:opacity-90"
+                  style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface-alt)' }}
+                >
+                  <span className="min-w-0 truncate">
+                    <strong>{p.avatarEmoji} {p.displayName}</strong>
+                    <span className="ml-1.5" style={{ color: 'var(--cp-muted)' }}>· {p.lastClassName}</span>
+                  </span>
+                  <span className="shrink-0 font-bold" style={{ color: 'var(--cp-copper-strong)' }}>Switch →</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>

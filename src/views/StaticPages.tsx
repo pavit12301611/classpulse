@@ -63,11 +63,11 @@ export function PrivacyView({ onBack }: { onBack: () => void }) {
         </section>
 
         <section className="space-y-1">
-          <h2 className="text-base font-bold">{hi ? 'डेटा हटवाने के लिए संपर्क' : 'Deletion requests & contact'}</h2>
+          <h2 className="text-base font-bold">{hi ? 'डेटा हटवाना (Self-Service + संपर्क)' : 'Self-Service Data Deletion & Contact'}</h2>
           <p style={{ color: 'var(--cp-muted)' }}>
             {hi
-              ? 'अपने ईमेल या क्लास डेटा को हटवाने के लिए GitHub repo issues या maintainer ईमेल (pavitsingh1611@gmail.com) पर लिखें — हम मैनुअली प्रोसेस करते हैं, कोई ऑटोमेटेड ईमेल बॉट नहीं।'
-              : 'Write to pavitsingh1611@gmail.com to delete an optional saved email or request creator-orphan recovery. Requests are handled manually by the student maintainer (no automated email sending).'}
+              ? 'ऐप के Settings → Danger Zone से आप खुद: (1) क्लास छोड़ सकते हैं, (2) अपनी बनाई क्लास को हमेशा के लिए destroy कर सकते हैं, या (3) "Delete my data & sign out" दबाकर अपना निजी डेटा हटा सकते हैं। वैकल्पिक ईमेल/auth रिकॉर्ड हटवाने के लिए pavitsingh1611@gmail.com पर लिखें।'
+              : 'Inside Settings → Danger Zone you can directly: (1) leave a class, (2) permanently destroy a class you created (including uploaded note files), or (3) tap "Delete my data & sign out" to erase your memberships, completions, quiz attempts, recovery codes, AI usage logs, and feedback rows. To purge an optional saved auth email account, write to pavitsingh1611@gmail.com.'}
           </p>
         </section>
       </article>
