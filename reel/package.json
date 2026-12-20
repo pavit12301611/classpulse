@@ -1,0 +1,21 @@
+{
+  "name": "reel",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@ffmpeg-installer/linux-x64": "^4.1.0",
+    "@ffprobe-installer/linux-x64": "^5.2.0",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@sparticuz/chromium": "^158.0.1",
+    "gsap": "^3.15.1",
+    "hyperframes": "^0.10.57"
+  }
+}

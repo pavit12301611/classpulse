@@ -1,0 +1,72 @@
+{
+  "duration": 60.0,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "tempo": 1.1933,
+  "scenes": [
+    {
+      "id": "hook",
+      "start": 0.0,
+      "end": 8.965,
+      "dur": 8.965,
+      "vo_start": 0.3,
+      "vo_end": 8.765,
+      "vo_dur": 8.465
+    },
+    {
+      "id": "reveal",
+      "start": 8.965,
+      "end": 17.876,
+      "dur": 8.911,
+      "vo_start": 9.165,
+      "vo_end": 17.676,
+      "vo_dur": 8.511
+    },
+    {
+      "id": "timetable",
+      "start": 17.876,
+      "end": 26.238,
+      "dur": 8.362,
+      "vo_start": 18.076,
+      "vo_end": 26.038,
+      "vo_dur": 7.962
+    },
+    {
+      "id": "radar_bag",
+      "start": 26.238,
+      "end": 32.748,
+      "dur": 6.51,
+      "vo_start": 26.438,
+      "vo_end": 32.548,
+      "vo_dur": 6.11
+    },
+    {
+      "id": "pdf_quiz",
+      "start": 32.748,
+      "end": 41.06,
+      "dur": 8.312,
+      "vo_start": 32.948,
+      "vo_end": 40.86,
+      "vo_dur": 7.911
+    },
+    {
+      "id": "chat_digest",
+      "start": 41.06,
+      "end": 49.035,
+      "dur": 7.975,
+      "vo_start": 41.26,
+      "vo_end": 48.835,
+      "vo_dur": 7.575
+    },
+    {
+      "id": "cta",
+      "start": 49.035,
+      "end": 60.0,
+      "dur": 10.965,
+      "vo_start": 49.235,
+      "vo_end": 58.013,
+      "vo_dur": 8.778
+    }
+  ]
+}
