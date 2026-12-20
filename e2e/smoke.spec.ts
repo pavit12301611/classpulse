@@ -7,7 +7,7 @@ test.describe('ClassPulse smoke E2E (zero backend secrets required)', () => {
 
     await page.goto('/');
     await expect(page.getByRole('button', { name: /try/i }).first()).toBeVisible();
-    await expect(page.getByPlaceholder(/enter class code/i)).toBeVisible();
+    await expect(page.getByRole('textbox', { name: /enter class code/i })).toBeVisible();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(2);
