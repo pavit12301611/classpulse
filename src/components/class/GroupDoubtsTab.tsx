@@ -1,9 +1,10 @@
-import { Check, MessageCircle, Plus, Send, ShieldCheck, Trash2 } from 'lucide-react';
+import { Check, MessageCircle, MessagesSquare, Plus, Send, ShieldCheck, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { checkTextSafety } from '../../lib/safety';
 import { getSupabase } from '../../lib/supabase';
 import { getIstDateString, getTrustedNowMs, type ServerClock } from '../../lib/time';
 import type { ClassSnapshot } from '../../types';
+import { ClassChatPanel } from './ClassChatPanel';
 
 type TaskStatus = 'todo' | 'doing' | 'done';
 
@@ -63,6 +64,7 @@ export function GroupDoubtsTab({
   userId,
   canModerate,
   readOnly,
+  onAskAi,
   onToast,
 }: {
   snapshot: ClassSnapshot;
@@ -70,9 +72,10 @@ export function GroupDoubtsTab({
   userId: string | null;
   canModerate: boolean;
   readOnly: boolean;
+  onAskAi?: (promptText: string) => void;
   onToast: (msg: string) => void;
 }) {
-  const [section, setSection] = useState<'tasks' | 'doubts'>('tasks');
+  const [section, setSection] = useState<'chat' | 'tasks' | 'doubts'>('chat');
   const isShowcase = Boolean(snapshot.classRecord.is_showcase);
   const todayStr = getIstDateString(getTrustedNowMs(clock));
 
@@ -301,32 +304,52 @@ export function GroupDoubtsTab({
   return (
     <div className="cp-screen-in space-y-5">
       {/* Sub-tab Switcher */}
-      <div className="grid grid-cols-2 gap-2 rounded-xl border p-1" style={{ background: 'var(--cp-surface)', borderColor: 'var(--cp-border)' }}>
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl border p-1" style={{ background: 'var(--cp-surface)', borderColor: 'var(--cp-border)' }}>
+        <button
+          type="button"
+          onClick={() => setSection('chat')}
+          className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition"
+          style={{
+            background: section === 'chat' ? 'var(--cp-grad-soft)' : 'transparent',
+            color: section === 'chat' ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
+          }}
+        >
+          <MessagesSquare className="h-4 w-4" aria-hidden="true" /> Class Chat
+        </button>
         <button
           type="button"
           onClick={() => setSection('tasks')}
-          className="flex min-h-[42px] items-center justify-center gap-2 rounded-lg text-xs font-bold transition"
+          className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition"
           style={{
             background: section === 'tasks' ? 'var(--cp-grad-soft)' : 'transparent',
             color: section === 'tasks' ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
           }}
         >
-          <Plus className="h-4 w-4" aria-hidden="true" /> Group Task Board
+          <Plus className="h-4 w-4" aria-hidden="true" /> Tasks
         </button>
         <button
           type="button"
           onClick={() => setSection('doubts')}
-          className="flex min-h-[42px] items-center justify-center gap-2 rounded-lg text-xs font-bold transition"
+          className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition"
           style={{
             background: section === 'doubts' ? 'var(--cp-grad-soft)' : 'transparent',
             color: section === 'doubts' ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
           }}
         >
-          <MessageCircle className="h-4 w-4" aria-hidden="true" /> Doubt Box ({doubts.length})
+          <MessageCircle className="h-4 w-4" aria-hidden="true" /> Doubts ({doubts.length})
         </button>
       </div>
 
-      {section === 'tasks' ? (
+      {section === 'chat' ? (
+        <ClassChatPanel
+          snapshot={snapshot}
+          userId={userId}
+          canModerate={canModerate}
+          readOnly={readOnly}
+          onAskAi={onAskAi}
+          onToast={onToast}
+        />
+      ) : section === 'tasks' ? (
         <div className="space-y-4">
           {/* Progress header */}
           <div className="cp-card space-y-2 p-4">

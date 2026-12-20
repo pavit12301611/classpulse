@@ -84,6 +84,7 @@ export function subscribeToClassChannel(opts: ClassRealtimeOptions): () => void 
       .on('postgres_changes', { event: '*', schema: 'public', table: 'assignments', filter }, opts.onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notices', filter }, opts.onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter }, opts.onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'class_messages', filter }, opts.onChange)
       .subscribe((status) => {
         if (disposed) return;
         if (status === 'SUBSCRIBED') {

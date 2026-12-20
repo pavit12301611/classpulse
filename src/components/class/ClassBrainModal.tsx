@@ -6,12 +6,15 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
   FileText,
   ImagePlus,
   KeyRound,
   Loader2,
+  MessageCircle,
   MessageSquareText,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Table2,
@@ -33,7 +36,20 @@ import { getIstDateString, getTrustedNowMs, type ServerClock } from '../../lib/t
 import type { ClassSnapshot } from '../../types';
 import { ModalSheet } from '../Sheets';
 
-export type AiTask = 'doubt' | 'parse_timetable' | 'parse_datesheet' | 'parse_syllabus' | 'parse_notices';
+export type AiTask = 'chat' | 'doubt' | 'parse_timetable' | 'parse_datesheet' | 'parse_syllabus' | 'parse_notices';
+
+interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+  model?: string | null;
+}
+
+const CHAT_STARTERS = [
+  'Explain this topic simply like I am 12',
+  'I feel stressed about exams — give me a calm 3-step plan',
+  'Quiz me with 3 quick warm-up questions on Electricity',
+  'Help me summarize a hard chapter in bullet points',
+];
 type AiMode = 'class' | 'platform' | 'byok';
 type ByokProvider = 'groq' | 'openai' | 'gemini';
 type DatesheetTarget = 'both' | 'board' | 'radar';
@@ -149,6 +165,7 @@ function formatSyllabusNote(groups: ParsedSyllabusGroup[], note?: string | null)
 }
 
 const PROMPT_PLACEHOLDERS: Record<AiTask, string> = {
+  chat: 'Ask anything — regular study questions, homework concepts, exam stress tips, coding, or planning…',
   doubt: 'Write your question clearly (e.g. "Solve question 3 from this photo step-by-step" or "When is Physics lab?")...',
   parse_timetable: 'Explain exactly what to read & add (e.g. "Read ONLY Class 10-A row Mon–Sat, skip lunch after period 4, timings start 8:00 AM with 40-min periods, rename S.St to Social Science")...',
   parse_datesheet: 'Explain which exams to add (e.g. "Add ONLY Science stream Unit Test 2 dates, year is 2027, include timings in notes")...',
@@ -164,7 +181,8 @@ export default function ClassBrainModal({
   userId,
   canEdit,
   readOnly,
-  initialTask = 'doubt',
+  initialTask = 'chat',
+  initialPrompt = '',
   onRefresh,
   onToast,
 }: {
@@ -176,10 +194,13 @@ export default function ClassBrainModal({
   canEdit: boolean;
   readOnly: boolean;
   initialTask?: AiTask;
+  initialPrompt?: string;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
 }) {
   const [task, setTask] = useState<AiTask>(initialTask);
+  const [chatHistory, setChatHistory] = useState<ChatTurn[]>([]);
+  const chatEndRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<AiMode>('platform');
   const [showKeyBox, setShowKeyBox] = useState(false);
 
@@ -312,6 +333,7 @@ export default function ClassBrainModal({
   useEffect(() => {
     if (open) {
       setTask(initialTask);
+      if (initialPrompt) setPrompt(initialPrompt);
       setError(null);
       setImageClearedNotice(false);
       void fetchStatuses();
@@ -319,7 +341,7 @@ export default function ClassBrainModal({
       clearTransientImage();
       setImageClearedNotice(false);
     }
-  }, [open, initialTask, fetchStatuses, clearTransientImage]);
+  }, [open, initialTask, initialPrompt, fetchStatuses, clearTransientImage]);
 
   const getAccessToken = async (): Promise<string | null> => {
     const sb = getSupabase();
@@ -557,7 +579,8 @@ export default function ClassBrainModal({
     setImageClearedNotice(false);
 
     const sendingImage = Boolean(imageDataUrl);
-    if (!sendingImage && prompt.trim().length < 2) {
+    const trimmedPrompt = prompt.trim();
+    if (!sendingImage && trimmedPrompt.length < 2) {
       setError('Upload a photo or write your prompt first.');
       return;
     }
@@ -565,6 +588,20 @@ export default function ClassBrainModal({
     if (!token) {
       setError('Please sign in first to use ClassBrain AI.');
       return;
+    }
+
+    const isChat = task === 'chat';
+    const historyToSend = isChat
+      ? chatHistory.slice(-14).map((t) => ({ role: t.role, content: t.content }))
+      : undefined;
+
+    if (isChat) {
+      setChatHistory((prev) => [
+        ...prev,
+        { role: 'user', content: trimmedPrompt || 'Help me with this attached photo.' },
+      ]);
+      setPrompt('');
+      window.setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
     }
 
     setBusy(true);
@@ -584,10 +621,11 @@ export default function ClassBrainModal({
           provider: byokProvider,
           model: selectedModel.trim() || undefined,
           apiKey: mode === 'byok' ? byokKey.trim() : undefined,
-          prompt: prompt.trim(),
+          prompt: trimmedPrompt,
+          history: historyToSend,
           imageDataUrl: snapshotImage || undefined,
           className: snapshot.classRecord.name,
-          classContext: task === 'doubt' ? classContext : '',
+          classContext: task === 'doubt' || task === 'chat' ? classContext : '',
         }),
       });
       const json = (await res.json()) as {
@@ -663,6 +701,10 @@ export default function ClassBrainModal({
           : [];
         setParsedNotices(items);
         setParseNote(json.parsed?.notes ?? (items.length === 0 ? 'I could not find clear notices or tasks.' : null));
+      } else if (task === 'chat') {
+        const answer = json.reply ?? 'I am not sure how to answer that — could you rephrase it slightly?';
+        setChatHistory((prev) => [...prev, { role: 'assistant', content: answer, model: json.model ?? null }]);
+        window.setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
       } else {
         setReply(json.reply ?? 'I do not know — please try rephrasing.');
       }
@@ -845,6 +887,7 @@ export default function ClassBrainModal({
   const needsGoogle = !loadingStatus && mode === 'platform' && !classAiStatus?.has_key && (!quota?.authenticated || !quota?.is_google);
 
   const taskTabs: Array<{ id: AiTask; label: string; icon: typeof Sparkles }> = [
+    { id: 'chat', label: 'AI Chat', icon: MessageCircle },
     { id: 'doubt', label: 'Ask Doubt', icon: MessageSquareText },
     { id: 'parse_timetable', label: 'Timetable', icon: Table2 },
     { id: 'parse_datesheet', label: 'Datesheet', icon: CalendarPlus },
@@ -1148,6 +1191,78 @@ export default function ClassBrainModal({
           </div>
         )}
 
+        {/* Multi-turn Normal AI Chat thread */}
+        {task === 'chat' && (
+          <div className="space-y-2.5 rounded-2xl border p-3.5" style={{ background: 'var(--cp-surface-alt)', borderColor: 'var(--cp-border)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold" style={{ color: 'var(--cp-copper-strong)' }}>
+                Normal AI Chat · Ask any regular question
+              </span>
+              {chatHistory.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setChatHistory([])}
+                  className="inline-flex items-center gap-1 font-semibold underline"
+                  style={{ color: 'var(--cp-muted)' }}
+                >
+                  <RotateCcw className="h-3 w-3" /> New chat
+                </button>
+              )}
+            </div>
+
+            {chatHistory.length === 0 ? (
+              <div className="space-y-2 py-2">
+                <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+                  Ask anything — concepts, homework help, exam anxiety tips, coding, or study planning. Pick a starter or write below:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {CHAT_STARTERS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setPrompt(s)}
+                      className="rounded-full border px-2.5 py-1 text-[11px] font-medium transition hover:opacity-85"
+                      style={{ background: 'var(--cp-surface)', borderColor: 'var(--cp-border)' }}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                {chatHistory.map((turn, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded-2xl border p-3 text-xs leading-relaxed ${turn.role === 'user' ? 'ml-6' : 'mr-4'}`}
+                    style={{
+                      background: turn.role === 'user' ? 'var(--cp-grad-soft)' : 'var(--cp-surface)',
+                      borderColor: turn.role === 'user' ? 'var(--cp-copper)' : 'var(--cp-border)',
+                    }}
+                  >
+                    <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: turn.role === 'user' ? 'var(--cp-copper-strong)' : 'var(--cp-muted)' }}>
+                      <span>{turn.role === 'user' ? 'You' : `ClassBrain${turn.model ? ` · ${turn.model}` : ''}`}</span>
+                      {turn.role === 'assistant' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(turn.content).then(() => onToast('Copied AI reply!'));
+                          }}
+                          className="inline-flex items-center gap-0.5 normal-case hover:opacity-80"
+                        >
+                          <Copy className="h-3 w-3" /> Copy
+                        </button>
+                      )}
+                    </div>
+                    <p className="whitespace-pre-wrap text-[13px]">{turn.content}</p>
+                  </div>
+                ))}
+                <div ref={chatEndRef} />
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Prominent PROMPT BOX (explain exactly what to read & add!) */}
         <form onSubmit={(e) => void handleAsk(e)} className="space-y-2.5">
           <div className="space-y-1">
@@ -1158,15 +1273,17 @@ export default function ClassBrainModal({
               id="cp-ai-prompt"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              rows={4}
+              rows={task === 'chat' ? 3 : 4}
               maxLength={4000}
-              className="cp-input min-h-[96px] w-full text-sm"
+              className="cp-input min-h-[84px] w-full text-sm"
               placeholder={PROMPT_PLACEHOLDERS[task]}
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>
-              Zero guessing: blank or blurry cells are skipped &amp; flagged for review.
+              {task === 'chat'
+                ? 'Kind, clear & judgment-free. History stays in this tab only.'
+                : 'Zero guessing: blank or blurry cells are skipped & flagged for review.'}
             </span>
             <button
               type="submit"
@@ -1177,12 +1294,14 @@ export default function ClassBrainModal({
               {busy
                 ? imageDataUrl
                   ? 'Reading & discarding photo...'
-                  : 'Running prompt...'
-                : task === 'doubt'
-                  ? 'Send Prompt'
-                  : imageDataUrl
-                    ? 'Scan Photo with Prompt'
-                    : 'Run Prompt'}
+                  : 'Thinking...'
+                : task === 'chat'
+                  ? 'Send Message'
+                  : task === 'doubt'
+                    ? 'Send Prompt'
+                    : imageDataUrl
+                      ? 'Scan Photo with Prompt'
+                      : 'Run Prompt'}
             </button>
           </div>
         </form>
