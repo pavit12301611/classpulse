@@ -1,4 +1,4 @@
-import { Calendar, Plus, Share2, Trash2 } from 'lucide-react';
+import { Calendar, Plus, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { createEvent, deleteEvent } from '../../lib/api';
 import { buildWhatsAppShareUrl, sanitizeExternalUrl, shareOrCopyText } from '../../lib/code';
@@ -19,6 +19,7 @@ export function BoardTab({
   readOnly,
   onRefresh,
   onToast,
+  onOpenAiDatesheet,
 }: {
   snapshot: ClassSnapshot;
   userId: string | null;
@@ -26,6 +27,7 @@ export function BoardTab({
   readOnly: boolean;
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
+  onOpenAiDatesheet?: () => void;
 }) {
   const [kindFilter, setKindFilter] = useState<'all' | EventKind>('all');
   const [showAdd, setShowAdd] = useState(false);
@@ -85,9 +87,16 @@ export function BoardTab({
           </p>
         </div>
         {!readOnly && userId && (
-          <button type="button" onClick={() => setShowAdd(true)} className="cp-btn cp-btn-primary min-h-[40px] px-3 text-sm">
-            <Plus className="h-4 w-4" aria-hidden="true" /> Add event
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {onOpenAiDatesheet && (
+              <button type="button" onClick={onOpenAiDatesheet} className="cp-btn cp-btn-secondary min-h-[40px] px-3 text-xs">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> AI Datesheet
+              </button>
+            )}
+            <button type="button" onClick={() => setShowAdd(true)} className="cp-btn cp-btn-primary min-h-[40px] px-3 text-sm">
+              <Plus className="h-4 w-4" aria-hidden="true" /> Add event
+            </button>
+          </div>
         )}
       </div>
 

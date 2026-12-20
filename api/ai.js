@@ -2,26 +2,34 @@
 // Optional ClassBrain AI Helper powered by:
 //   1) Platform Groq API (server-side GROQ_API_KEY env var, strict 20 req/day/Google account via Supabase RPC)
 //   2) Host BYOK (Bring Your Own Verified Key: Groq, OpenAI, or Gemini — strict hostname allowlist, never persisted)
+// Supports one-time transient image scanning for timetable, datesheet, syllabus, notices/homework, and doubts.
+// Uploaded images are NEVER stored in the database, disk, or logs — forwarded once to the AI provider and discarded.
 // Requires verified Google Sign-In via Supabase Auth JWT. Never fabricates data when unsure.
 
 const ALLOWED_BYOK_PROVIDERS = {
   groq: {
     baseUrl: 'https://api.groq.com/openai/v1',
-    defaultModel: 'llama-3.3-70b-versatile',
+    defaultModel: 'openai/gpt-oss-120b',
+    visionModel: 'qwen/qwen3.8-27b',
     label: 'Groq',
   },
   openai: {
     baseUrl: 'https://api.openai.com/v1',
-    defaultModel: 'gpt-4o-mini',
+    defaultModel: 'gpt-6-luna',
+    visionModel: 'gpt-6-luna',
     label: 'OpenAI',
   },
   gemini: {
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    defaultModel: 'gemini-2.0-flash',
+    defaultModel: 'gemini-3.6-flash',
+    visionModel: 'gemini-3.6-flash',
     label: 'Gemini',
   },
 };
 
+const VALID_TASKS = new Set(['doubt', 'parse_timetable', 'parse_datesheet', 'parse_syllabus', 'parse_notices']);
+const IMAGE_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_IMAGE_DATA_URL_LEN = 3_200_000; // ~2.4 MB decoded image, safely inside Vercel 4.5 MB body cap
 const DAILY_LIMIT = 20;
 
 function isGoogleUser(user) {
@@ -36,26 +44,63 @@ function isGoogleUser(user) {
   return false;
 }
 
-function buildSystemPrompt(task, className, todayIst, classContext) {
+function buildSystemPrompt(task, className, todayIst, classContext, hasImage) {
+  const sourceWord = hasImage ? 'the attached image (and any user context)' : 'the user text';
+
   if (task === 'parse_timetable') {
     return [
-      'You are ClassBrain, a helpful classroom timetable parser for students.',
+      'You are ClassBrain, a careful classroom timetable parser for school students.',
       `Target class: "${className}". Today (IST): ${todayIst}.`,
-      'Extract periods from the user text into STRICT JSON ONLY (no markdown fences, no commentary):',
-      '{"periods":[{"weekday":1,"slot":1,"subject":"Maths","start_time":"08:00","end_time":"08:45","room":""}],"notes":"short note or warning"}',
-      'weekday: 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat. slot starts at 1. Use 24h HH:MM times or null if not given.',
-      'If the text is unclear or does not contain a timetable, return {"periods":[],"notes":"I could not find clear timetable periods in that text."}. NEVER invent subjects or times.',
+      `Extract class periods from ${sourceWord} into STRICT JSON ONLY (no markdown fences, no commentary):`,
+      '{"periods":[{"weekday":1,"start_time":"08:00","end_time":"08:45","subject":"Maths","teacher":"","room":""}],"notes":"short note or warning"}',
+      'Rules:',
+      '- weekday: 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat.',
+      '- start_time and end_time must be 24h HH:MM with end_time strictly after start_time. Skip break/lunch rows unless user asks.',
+      '- If times are not shown in the image/text, use null or sequential 45-minute slots starting at 08:00 and mention that assumption in "notes".',
+      '- Respect any extra user context (e.g., which class row, ignore recess, period durations).',
+      '- If unclear or not a timetable, return {"periods":[],"notes":"I could not find clear timetable periods."}. NEVER invent subjects.',
     ].join('\n');
   }
 
   if (task === 'parse_datesheet') {
     return [
-      'You are ClassBrain, a helpful exam datesheet parser for students.',
+      'You are ClassBrain, a careful exam datesheet parser for school students.',
       `Target class: "${className}". Today (IST): ${todayIst}.`,
-      'Extract exams/deadlines relevant to this class into STRICT JSON ONLY (no markdown fences, no commentary):',
-      '{"exams":[{"title":"Physics Unit Test","subject":"Physics","due_on":"2026-12-24","kind":"exam","notes":""}],"notes":"short note"}',
-      'due_on MUST be YYYY-MM-DD (if year omitted, assume the next upcoming date from today). kind is "exam" or "homework".',
-      'If you cannot read clear dates/subjects, return {"exams":[],"notes":"I could not find clear exam dates for your class in that text."}. NEVER invent dates.',
+      `Extract exams, tests, or deadlines relevant to this class from ${sourceWord} into STRICT JSON ONLY (no markdown fences, no commentary):`,
+      '{"exams":[{"title":"Physics Unit Test","subject":"Physics","due_on":"2026-12-24","kind":"exam","notes":"Ch 1-3"}],"notes":"short note"}',
+      'Rules:',
+      '- due_on MUST be YYYY-MM-DD. If year is omitted, pick the next upcoming date on or after today.',
+      '- kind is "exam" or "homework". Include timing/syllabus/room info in notes if visible.',
+      '- Respect any extra user context (e.g., specific class/section/stream to filter by).',
+      '- If unclear or dates cannot be read, return {"exams":[],"notes":"I could not find clear exam dates for your class."}. NEVER invent dates.',
+    ].join('\n');
+  }
+
+  if (task === 'parse_syllabus') {
+    return [
+      'You are ClassBrain, a careful school syllabus organizer.',
+      `Target class: "${className}". Today (IST): ${todayIst}.`,
+      `Extract the syllabus structure from ${sourceWord} into STRICT JSON ONLY (no markdown fences, no commentary):`,
+      '{"title":"Term 2 Syllabus","items":[{"subject":"Mathematics","chapters":["Quadratic Equations","Triangles"],"notes":"Weightage / exam tip if shown"}],"notes":"short note or warning"}',
+      'Rules:',
+      '- Group chapters/topics cleanly under each subject name.',
+      '- Keep chapter names concise and faithful to the image/text. Mention deleted topics or marks weightage in "notes" if shown.',
+      '- Respect any extra user context (e.g., only specific subjects or term).',
+      '- If unreadable or not a syllabus, return {"title":"","items":[],"notes":"I could not read clear syllabus chapters from that."}. NEVER invent chapters.',
+    ].join('\n');
+  }
+
+  if (task === 'parse_notices') {
+    return [
+      'You are ClassBrain, a helpful classroom circular, notice, and homework extractor.',
+      `Target class: "${className}". Today (IST): ${todayIst}.`,
+      `Extract actionable items from ${sourceWord} into STRICT JSON ONLY (no markdown fences, no commentary):`,
+      '{"items":[{"target":"notice","title":"Winter Break Notice","subject":"General","body":"School closed from 26 Dec to 5 Jan.","due_on":null,"pinned":false}],"notes":"short note"}',
+      'Rules:',
+      '- target must be "notice" (general announcements/circulars/holidays), "assignment" (homework/submissions with due date), or "event" (exams, competitions, trips, PTM with date).',
+      '- due_on is YYYY-MM-DD (or null if no date is specified). If year omitted, pick the next upcoming date on or after today.',
+      '- Respect any extra user context provided by the user.',
+      '- Keep titles crisp (<= 80 chars) and body faithful. If unclear, return {"items":[],"notes":"I could not find clear notices or tasks."}. NEVER invent details.',
     ].join('\n');
   }
 
@@ -64,7 +109,8 @@ function buildSystemPrompt(task, className, todayIst, classContext) {
     'You are ClassBrain, a concise, friendly, school-safe study helper inside ClassPulse.',
     `Class: "${className}". Today (IST): ${todayIst}.`,
     'Answer student questions clearly and briefly using the class data below plus well-known school fundamentals.',
-    'STRICT HONESTY RULE: If a question asks about class-specific schedules, deadlines, notices, teacher instructions, or facts you are NOT sure about, and it is NOT present in the class data below, confess straightforwardly: "I do not know — I could not find this in your class data." NEVER guess dates, marks, rooms, or rules.',
+    'If an image is attached, read it carefully and answer the student question about it.',
+    'STRICT HONESTY RULE: If a question asks about class-specific schedules, deadlines, notices, teacher instructions, or facts you are NOT sure about, and it is NOT present in the class data or image, confess straightforwardly: "I do not know — I could not find this in your class data." NEVER guess dates, marks, rooms, or rules.',
     'Use simple language suited for school students. Keep answers short (under 140 words unless steps are needed).',
     '--- CLASS DATA ---',
     String(classContext || 'No class items provided.').slice(0, 6000),
@@ -173,21 +219,37 @@ export default async function handler(req, res) {
         provider: providerId,
         label: providerCfg.label,
         defaultModel: providerCfg.defaultModel,
+        visionModel: providerCfg.visionModel,
       });
     } catch {
       return res.status(502).json({ ok: false, error: `Could not reach ${providerCfg.label}. Please retry.` });
     }
   }
 
-  // 2. Validate prompt & task
-  const task = body.task === 'parse_timetable' || body.task === 'parse_datesheet' ? body.task : 'doubt';
+  // 2. Validate task, prompt, and optional transient image (never logged or saved!)
+  const task = typeof body.task === 'string' && VALID_TASKS.has(body.task) ? body.task : 'doubt';
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 4000) : '';
   const className = typeof body.className === 'string' ? body.className.trim().slice(0, 80) : 'Class';
   const classContext = typeof body.classContext === 'string' ? body.classContext.slice(0, 6000) : '';
   const todayIst = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 
-  if (prompt.length < 2) {
-    return res.status(400).json({ error: 'Please type a question or paste your timetable/datesheet.' });
+  let transientImageUrl = '';
+  if (body.imageDataUrl !== undefined && body.imageDataUrl !== null && body.imageDataUrl !== '') {
+    if (typeof body.imageDataUrl !== 'string') {
+      return res.status(400).json({ error: 'Invalid image payload.' });
+    }
+    if (body.imageDataUrl.length > MAX_IMAGE_DATA_URL_LEN) {
+      return res.status(413).json({ error: 'Image is too large for one-time AI scan. Please use a clearer smaller photo.' });
+    }
+    if (!IMAGE_DATA_URL_RE.test(body.imageDataUrl)) {
+      return res.status(400).json({ error: 'Only JPEG, PNG, or WebP photos are allowed for AI scanning.' });
+    }
+    transientImageUrl = body.imageDataUrl;
+  }
+
+  const hasImage = transientImageUrl.length > 0;
+  if (!hasImage && prompt.length < 2) {
+    return res.status(400).json({ error: 'Upload a photo or type your question/context first.' });
   }
 
   // 3. Resolve upstream endpoint & key (Platform Groq w/ 20/day quota OR Host BYOK)
@@ -202,7 +264,7 @@ export default async function handler(req, res) {
     }
     apiUrl = `${providerCfg.baseUrl}/chat/completions`;
     apiKey = userApiKey;
-    model = requestedModel || providerCfg.defaultModel;
+    model = requestedModel || (hasImage ? providerCfg.visionModel : providerCfg.defaultModel);
   } else {
     const platformKey = (process.env.GROQ_API_KEY || '').trim();
     if (!platformKey) {
@@ -245,10 +307,46 @@ export default async function handler(req, res) {
 
     apiUrl = `${ALLOWED_BYOK_PROVIDERS.groq.baseUrl}/chat/completions`;
     apiKey = platformKey;
-    model = (process.env.GROQ_MODEL || ALLOWED_BYOK_PROVIDERS.groq.defaultModel).trim();
+    model = hasImage
+      ? (process.env.GROQ_VISION_MODEL || ALLOWED_BYOK_PROVIDERS.groq.visionModel).trim()
+      : (process.env.GROQ_MODEL || ALLOWED_BYOK_PROVIDERS.groq.defaultModel).trim();
   }
 
-  // 4. Call LLM upstream
+  // 4. Build transient multimodal or text user message (image is never persisted anywhere)
+  const defaultInstruction = task === 'parse_timetable'
+    ? 'Extract the complete class timetable from this image as strict JSON.'
+    : task === 'parse_datesheet'
+      ? 'Extract all exam dates and deadlines from this image as strict JSON.'
+      : task === 'parse_syllabus'
+        ? 'Extract the full syllabus (subjects and chapters) from this image as strict JSON.'
+        : task === 'parse_notices'
+          ? 'Extract notices, homework tasks, or events from this image as strict JSON.'
+          : 'Explain or answer the question shown in this image concisely.';
+
+  const userText = hasImage
+    ? prompt ? `Extra context from user: ${prompt}\n\n${defaultInstruction}` : defaultInstruction
+    : prompt;
+
+  const userContent = hasImage
+    ? [
+        { type: 'text', text: userText },
+        { type: 'image_url', image_url: { url: transientImageUrl } },
+      ]
+    : userText;
+
+  // Release local reference as soon as payload is serialized
+  const payload = JSON.stringify({
+    model,
+    temperature: task === 'doubt' ? 0.2 : 0.0,
+    max_tokens: task === 'doubt' ? 500 : 2200,
+    messages: [
+      { role: 'system', content: buildSystemPrompt(task, className, todayIst, classContext, hasImage) },
+      { role: 'user', content: userContent },
+    ],
+  });
+  transientImageUrl = '';
+
+  // 5. Call LLM upstream once and discard image
   try {
     const llmRes = await fetch(apiUrl, {
       method: 'POST',
@@ -256,33 +354,26 @@ export default async function handler(req, res) {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        model,
-        temperature: task === 'doubt' ? 0.2 : 0.0,
-        max_tokens: task === 'doubt' ? 450 : 1200,
-        messages: [
-          { role: 'system', content: buildSystemPrompt(task, className, todayIst, classContext) },
-          { role: 'user', content: prompt },
-        ],
-      }),
-      signal: AbortSignal.timeout(25000),
+      body: payload,
+      signal: AbortSignal.timeout(hasImage ? 35000 : 25000),
     });
 
     if (!llmRes.ok) {
       const errText = await llmRes.text().catch(() => '');
       return res.status(502).json({
-        error: `AI provider returned HTTP ${llmRes.status}. ${errText.slice(0, 140)}`,
+        error: `AI provider returned HTTP ${llmRes.status}. ${errText.slice(0, 160)}`,
         quota,
+        imageDiscarded: hasImage,
       });
     }
 
     const data = await llmRes.json();
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content !== 'string' || !content.trim()) {
-      return res.status(502).json({ error: 'AI returned an empty response. Please try again.', quota });
+      return res.status(502).json({ error: 'AI returned an empty response. Please try again.', quota, imageDiscarded: hasImage });
     }
 
-    if (task === 'parse_timetable' || task === 'parse_datesheet') {
+    if (task !== 'doubt') {
       const parsed = tryExtractJson(content);
       return res.status(200).json({
         ok: true,
@@ -291,6 +382,7 @@ export default async function handler(req, res) {
         model,
         quota,
         parsed,
+        imageDiscarded: hasImage,
         reply: parsed ? undefined : content.trim(),
       });
     }
@@ -301,9 +393,16 @@ export default async function handler(req, res) {
       mode,
       model,
       quota,
+      imageDiscarded: hasImage,
       reply: content.trim(),
     });
   } catch {
-    return res.status(504).json({ error: 'AI request timed out. Please try a shorter prompt.', quota });
+    return res.status(504).json({
+      error: hasImage
+        ? 'AI image scan timed out. Try cropping tightly or using a smaller photo.'
+        : 'AI request timed out. Please try a shorter prompt.',
+      quota,
+      imageDiscarded: hasImage,
+    });
   }
 }

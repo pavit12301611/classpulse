@@ -201,6 +201,11 @@ export function App() {
   const [showSearch, setShowSearch] = useState(false);
   const [showAbsent, setShowAbsent] = useState(false);
   const [showAi, setShowAi] = useState(false);
+  const [aiInitialTask, setAiInitialTask] = useState<'doubt' | 'parse_timetable' | 'parse_datesheet' | 'parse_syllabus' | 'parse_notices'>('doubt');
+  const openAiTask = (nextTask: 'doubt' | 'parse_timetable' | 'parse_datesheet' | 'parse_syllabus' | 'parse_notices') => {
+    setAiInitialTask(nextTask);
+    setShowAi(true);
+  };
   const [showFeedback, setShowFeedback] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
   const [showMoreSheet, setShowMoreSheet] = useState(false);
@@ -1033,7 +1038,7 @@ export function App() {
             {snapshot && (
               <button
                 type="button"
-                onClick={() => setShowAi(true)}
+                onClick={() => openAiTask('doubt')}
                 className="inline-flex h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-bold"
                 style={{ borderColor: 'var(--cp-border-strong)', background: 'var(--cp-grad-soft)', color: 'var(--cp-copper-strong)' }}
                 aria-label="Open ClassBrain AI helper"
@@ -1165,6 +1170,7 @@ export function App() {
                   readOnly={readOnly}
                   onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
                   onOfferUndo={offerUndo}
+                  onOpenAiScan={() => openAiTask('parse_timetable')}
                   onToast={showToast}
                 />
               )}
@@ -1177,6 +1183,7 @@ export function App() {
                   readOnly={readOnly}
                   onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
                   onOfferUndo={offerUndo}
+                  onOpenAiDatesheet={() => openAiTask('parse_datesheet')}
                   onToast={showToast}
                 />
               )}
@@ -1188,6 +1195,7 @@ export function App() {
                   readOnly={readOnly}
                   onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
                   onOfferUndo={offerUndo}
+                  onOpenAiScan={(nextTask) => openAiTask(nextTask)}
                   onToast={showToast}
                 />
               )}
@@ -1198,6 +1206,7 @@ export function App() {
                   canEdit={canEdit}
                   readOnly={readOnly}
                   onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onOpenAiDatesheet={() => openAiTask('parse_datesheet')}
                   onToast={showToast}
                 />
               )}
@@ -1558,6 +1567,7 @@ export function App() {
             userId={userId}
             canEdit={canEdit}
             readOnly={readOnly}
+            initialTask={aiInitialTask}
             onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
             onToast={showToast}
           />

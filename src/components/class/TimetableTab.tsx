@@ -1,4 +1,4 @@
-import { CalendarPlus, Download, Flag, Plus, Trash2 } from 'lucide-react';
+import { CalendarPlus, Download, Flag, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { createDayOverride, deleteDayOverride, deleteTimetablePeriod, flagContentRpc, upsertTimetablePeriod } from '../../lib/api';
 import { buildTimetableIcs, downloadTextFile } from '../../lib/ics';
@@ -26,6 +26,7 @@ export function TimetableTab({
   onRefresh,
   onToast,
   onOfferUndo,
+  onOpenAiScan,
 }: {
   snapshot: ClassSnapshot;
   clock: ServerClock;
@@ -35,6 +36,7 @@ export function TimetableTab({
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
   onOfferUndo?: (label: string, undo: () => Promise<void>) => void;
+  onOpenAiScan?: () => void;
 }) {
   const { t } = useI18n();
   const nowMs = getTrustedNowMs(clock);
@@ -169,6 +171,11 @@ export function TimetableTab({
           )}
           {canEdit && !readOnly && (
             <>
+              {onOpenAiScan && (
+                <button type="button" onClick={onOpenAiScan} className="cp-btn cp-btn-secondary min-h-[40px] px-3 text-xs">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> AI Scan
+                </button>
+              )}
               <button type="button" onClick={() => setShowOverride(true)} className="cp-btn cp-btn-gold min-h-[40px] px-3 text-xs">
                 <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" /> {t('adjustToday')}
               </button>
