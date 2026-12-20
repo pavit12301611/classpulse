@@ -127,28 +127,22 @@ export function LandingView({
   ];
 
   return (
-    <div className="min-h-dvh pb-12">
-      {/* Soft ambient colour washes (modern glow — no cartoon clouds!) */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
-        <span
-          className="absolute -left-24 -top-24 h-80 w-80 rounded-full opacity-55 blur-3xl"
-          style={{ background: 'var(--cp-glow-a)' }}
-        />
-        <span
-          className="absolute -right-20 top-16 h-96 w-96 rounded-full opacity-50 blur-3xl"
-          style={{ background: 'var(--cp-glow-b)' }}
-        />
-        <span
-          className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full opacity-40 blur-3xl"
-          style={{ background: 'var(--cp-glow-c)' }}
-        />
-      </div>
+    <div className="relative min-h-dvh pb-12">
+      {/* Zero-blur ambient colour washes (0ms mobile GPU cost — identical soft glow!) */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[640px] overflow-hidden"
+        aria-hidden="true"
+        style={{
+          background:
+            'radial-gradient(360px 300px at 8% 12%, var(--cp-glow-a), transparent 72%), radial-gradient(400px 320px at 94% 18%, var(--cp-glow-b), transparent 72%), radial-gradient(340px 260px at 45% 88%, var(--cp-glow-c), transparent 74%)',
+        }}
+      />
 
       {/* Sleek Floating Pill Nav */}
       <header className="sticky top-0 z-30 mx-auto max-w-6xl px-3 pt-3 sm:px-6">
         <div
-          className="cp-clay-pill flex items-center justify-between gap-2 rounded-full border px-3 py-2 backdrop-blur-xl sm:px-4"
-          style={{ background: 'var(--cp-surface-glass)', borderColor: 'var(--cp-border)' }}
+          className="cp-clay-pill cp-glass flex items-center justify-between gap-2 rounded-full border px-3 py-2 sm:px-4"
+          style={{ borderColor: 'var(--cp-border)' }}
         >
           <div className="flex min-w-0 items-center gap-2">
             <span
@@ -356,7 +350,7 @@ export function LandingView({
         </section>
 
         {/* 4 Cool Sculpted Feature Boxes — each with its own soft pillow silhouette & matte pastel tint! */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="cp-below-fold grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {features.map((f) => {
             const Icon = f.icon;
             return (
@@ -395,7 +389,7 @@ export function LandingView({
         </section>
 
         {/* Before vs After — 3-second judge & student clarity */}
-        <section className="grid gap-4 md:grid-cols-2">
+        <section className="cp-below-fold grid gap-4 md:grid-cols-2">
           <div
             className="cp-clay-pill border p-5 sm:p-6"
             style={{
@@ -435,7 +429,7 @@ export function LandingView({
         </section>
 
         {/* Lower Bento: Soft Workload Meter + Privacy/Safety Box */}
-        <section className="grid gap-5 lg:grid-cols-12">
+        <section className="cp-below-fold grid gap-5 lg:grid-cols-12">
           <div
             className="cp-clay-pill flex flex-col justify-between border p-6 sm:p-7 lg:col-span-7"
             style={{

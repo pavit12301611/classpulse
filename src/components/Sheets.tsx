@@ -79,12 +79,7 @@ export function ModalSheet({
   // never break position: fixed and popups ALWAYS sit dead-center in the viewport.
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6"
-      style={{
-        background: 'rgba(20, 22, 36, 0.50)',
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
-      }}
+      className="cp-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
