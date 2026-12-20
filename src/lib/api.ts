@@ -678,6 +678,21 @@ export async function updateMemberRoleOrName(memberId: string, patch: { display_
   if (error) throw new Error(error.message);
 }
 
+export async function removeMember(classId: string, memberId: string): Promise<void> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Supabase is not configured');
+  const { data, error } = await sb
+    .from('class_members')
+    .delete()
+    .eq('id', memberId)
+    .eq('class_id', classId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) {
+    throw new Error('Could not remove member. Only the class creator can remove non-creator members.');
+  }
+}
+
 export async function transferCreatorRpc(classId: string, newCreatorUserId: string): Promise<void> {
   const sb = getSupabase();
   if (!sb) throw new Error('Supabase is not configured');
