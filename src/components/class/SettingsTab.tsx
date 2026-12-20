@@ -14,6 +14,7 @@ import {
   Sun,
   Trash2,
   UserCheck,
+  UserMinus,
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -25,6 +26,7 @@ import {
   destroyClassRpc,
   getClassJoinCodeRpc,
   leaveClassRpc,
+  removeMember,
   resolveContentFlag,
   rotateClassCodeRpc,
   toggleJoinApproval,
@@ -37,7 +39,7 @@ import { useI18n } from '../../lib/i18n';
 import { formatBytes } from '../../lib/compress';
 import { estimateStorageQuota } from '../../lib/storage';
 import { getSupabase } from '../../lib/supabase';
-import type { ClassSnapshot, RealtimeStatus, SavedProfile, ThemeMode } from '../../types';
+import type { ClassMember, ClassSnapshot, RealtimeStatus, SavedProfile, ThemeMode } from '../../types';
 import { QrCode } from '../QrCode';
 import { ModalSheet } from '../Sheets';
 
@@ -105,6 +107,7 @@ export function SettingsTab({
   const [showLeaveModal, setShowLeaveModal] = useState(false);
   const [showDeleteDataModal, setShowDeleteDataModal] = useState(false);
   const [showSwitchModal, setShowSwitchModal] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState<ClassMember | null>(null);
   const [newSessionName, setNewSessionName] = useState(`${snapshot.classRecord.name} (New Term)`);
   const [busy, setBusy] = useState(false);
 
@@ -443,15 +446,19 @@ export function SettingsTab({
                   {m.role}
                 </span>
               </span>
-              {isCreator && m.user_id !== userId && !snapshot.classRecord.is_showcase && (
-                <div className="flex gap-1.5">
+              {isCreator && m.user_id !== userId && m.role !== 'creator' && !snapshot.classRecord.is_showcase && (
+                <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     onClick={async () => {
-                      const next = m.role === 'teacher' ? 'member' : 'teacher';
-                      await updateMemberRoleOrName(m.id, { role: next });
-                      await onRefresh();
-                      onToast(`Role set to ${next}.`);
+                      try {
+                        const next = m.role === 'teacher' ? 'member' : 'teacher';
+                        await updateMemberRoleOrName(m.id, { role: next });
+                        await onRefresh();
+                        onToast(`Role set to ${next}.`);
+                      } catch (err) {
+                        onToast(err instanceof Error ? err.message : 'Could not update role.');
+                      }
                     }}
                     className="cp-btn cp-btn-secondary min-h-[34px] px-2.5 text-xs"
                   >
@@ -460,13 +467,27 @@ export function SettingsTab({
                   <button
                     type="button"
                     onClick={async () => {
-                      await transferCreatorRpc(snapshot.classRecord.id, m.user_id);
-                      await onRefresh();
-                      onToast(`Transferred creator to ${m.display_name}.`);
+                      try {
+                        await transferCreatorRpc(snapshot.classRecord.id, m.user_id);
+                        await onRefresh();
+                        onToast(`Transferred creator to ${m.display_name}.`);
+                      } catch (err) {
+                        onToast(err instanceof Error ? err.message : 'Could not transfer creator.');
+                      }
                     }}
                     className="cp-btn cp-btn-secondary min-h-[34px] px-2.5 text-xs"
                   >
                     Make creator
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRemoveTarget(m)}
+                    className="cp-btn min-h-[34px] gap-1 px-2.5 text-xs font-bold"
+                    style={{ background: 'var(--cp-danger-soft)', color: 'var(--cp-danger)' }}
+                    aria-label={`Remove ${m.display_name}`}
+                  >
+                    <UserMinus className="h-3.5 w-3.5" />
+                    Remove
                   </button>
                 </div>
               )}
@@ -837,6 +858,49 @@ export function SettingsTab({
             </button>
           </div>
         </div>
+      </ModalSheet>
+
+      {/* Remove unwanted member confirmation (creator only) */}
+      <ModalSheet open={Boolean(removeTarget)} title="Remove member?" onClose={() => setRemoveTarget(null)}>
+        {removeTarget && (
+          <div className="space-y-3">
+            <p className="text-sm">
+              Remove {removeTarget.avatar_emoji} <strong>{removeTarget.display_name}</strong> ({removeTarget.role}) from{' '}
+              <strong>{snapshot.classRecord.name}</strong>?
+            </p>
+            <p className="rounded-xl p-3 text-xs leading-relaxed" style={{ background: 'var(--cp-gold-soft)' }}>
+              They will immediately lose access to timetable, homework, notices, notes, doubts, quizzes, and the shared class AI key.
+              To stop them from rejoining with the old code, turn on <strong>Join approval</strong> or tap <strong>Rotate</strong> above.
+            </p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setRemoveTarget(null)} className="cp-btn cp-btn-secondary flex-1">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  const target = removeTarget;
+                  setBusy(true);
+                  try {
+                    await removeMember(snapshot.classRecord.id, target.id);
+                    setRemoveTarget(null);
+                    await onRefresh();
+                    onToast(`Removed ${target.display_name} from ${snapshot.classRecord.name}.`);
+                  } catch (err) {
+                    onToast(err instanceof Error ? err.message : 'Could not remove member.');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="cp-btn flex-1 font-bold"
+                style={{ background: 'var(--cp-danger)', color: 'var(--cp-on-accent)' }}
+              >
+                {busy ? 'Removing...' : 'Remove member'}
+              </button>
+            </div>
+          </div>
+        )}
       </ModalSheet>
     </div>
   );

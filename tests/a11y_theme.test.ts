@@ -285,4 +285,20 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(board).toContain('onOpenAiDatesheet');
     expect(notes).toContain('onOpenAiScan');
   });
+
+  it('lets class creators remove unwanted non-creator members with confirmation and RLS guard', () => {
+    const rls = readFileSync(resolve('supabase/migrations/20261219162100_rls_and_storage.sql'), 'utf8');
+    expect(rls).toContain('create policy class_members_delete on public.class_members');
+    expect(rls).toContain("public.is_class_creator(class_id) and role <> 'creator'");
+
+    const api = readFileSync(resolve('src/lib/api.ts'), 'utf8');
+    expect(api).toContain('export async function removeMember(');
+    expect(api).toContain(".eq('class_id', classId)");
+
+    const settings = readFileSync(resolve('src/components/class/SettingsTab.tsx'), 'utf8');
+    expect(settings).toContain('removeMember(');
+    expect(settings).toContain('Remove member?');
+    expect(settings).toContain('m.role !== \'creator\'');
+    expect(settings).toContain('<strong>Rotate</strong>');
+  });
 });
