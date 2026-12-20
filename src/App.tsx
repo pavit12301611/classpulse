@@ -29,7 +29,7 @@ import {
   fetchUserClasses,
   SHOWCASE_CLASS_ID,
 } from './lib/api';
-import { ensureExplicitAnonymousSession, friendlyAuthError, signOutSession } from './lib/auth';
+import { ensureExplicitAnonymousSession, friendlyAuthError, signOutSession, switchToLocalProfile } from './lib/auth';
 import { useOnlineStatus } from './lib/dataSaver';
 import { useI18n } from './lib/i18n';
 import {
@@ -157,6 +157,8 @@ export function App() {
   const [clock, setClock] = useState<ServerClock>(() => createServerClock(null));
   const [busyDemo, setBusyDemo] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [undoItem, setUndoItem] = useState<{ label: string; run: () => Promise<void>; expiresAt: number } | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
   const [createdBanner, setCreatedBanner] = useState<string | null>(null);
   const [posterCode, setPosterCode] = useState<string | null>(null);
 
@@ -187,6 +189,25 @@ export function App() {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 3200);
   }, []);
+
+  const clearUndo = useCallback(() => {
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = null;
+    setUndoItem(null);
+  }, []);
+
+  const offerUndo = useCallback(
+    (label: string, run: () => Promise<void>) => {
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+      const expiresAt = Date.now() + 5 * 60_000;
+      setUndoItem({ label, run, expiresAt });
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoItem(null);
+        undoTimerRef.current = null;
+      }, 5 * 60_000);
+    },
+    [],
+  );
 
   const navigate = useCallback((next: Route, url: string) => {
     window.history.pushState({}, '', url);
@@ -471,25 +492,112 @@ export function App() {
   };
 
   const handleSignOut = async () => {
+    clearUndo();
     await signOutSession();
     setUserId(null);
     setUserEmail(null);
     setMyClasses([]);
+    setSnapshot(null);
     bumpEpoch();
     showToast('Signed out.');
     if (route.name !== 'landing') navigate({ name: 'landing' }, '/');
   };
 
-  const toastEl = toast ? (
-    <div
-      role="status"
-      aria-live="polite"
-      className="fixed bottom-20 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 rounded-xl px-4 py-3 text-center text-sm font-semibold shadow-xl"
-      style={{ background: 'var(--cp-ink)', color: 'var(--cp-bg)' }}
-    >
-      {toast}
-    </div>
-  ) : null;
+  const handleSwitchSavedProfile = async (profile: SavedProfile) => {
+    clearUndo();
+    const res = await switchToLocalProfile(profile);
+    if ('error' in res) {
+      showToast(res.error);
+      return;
+    }
+    setUserId(res.userId);
+    setUserEmail(res.email);
+    setSavedProfiles(listSavedProfiles());
+    setSnapshot(null);
+    const list = await fetchUserClasses(res.userId).catch(() => []);
+    setMyClasses(list);
+    showToast(`Switched to ${profile.avatarEmoji} ${profile.displayName}.`);
+    const target = profile.lastClassId || list[0]?.id;
+    if (target) {
+      setTab('home');
+      navigate({ name: 'class', classId: target }, `/c/${target}`);
+    } else {
+      navigate({ name: 'landing' }, '/');
+    }
+  };
+
+  const handleForgetSavedProfile = (profileId: string) => {
+    removeLocalProfile(profileId);
+    setSavedProfiles(listSavedProfiles());
+    showToast('Removed saved profile from this phone.');
+  };
+
+  const handleDeletedMyData = async () => {
+    clearUndo();
+    const uid = userId;
+    if (uid) {
+      for (const p of listSavedProfiles()) {
+        if (p.userId === uid) removeLocalProfile(p.id);
+      }
+      setSavedProfiles(listSavedProfiles());
+    }
+    await signOutSession();
+    setUserId(null);
+    setUserEmail(null);
+    setMyClasses([]);
+    setSnapshot(null);
+    bumpEpoch();
+    setTab('home');
+    showToast('Your personal data was deleted and you are signed out.');
+    navigate({ name: 'landing' }, '/');
+  };
+
+  const toastEl = (
+    <>
+      {undoItem && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-[86px] left-1/2 z-50 flex w-[min(94vw,440px)] -translate-x-1/2 items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs font-semibold shadow-xl"
+          style={{ background: 'var(--cp-ink)', color: 'var(--cp-bg)' }}
+        >
+          <span className="min-w-0 truncate">{undoItem.label}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                const action = undoItem.run;
+                clearUndo();
+                try {
+                  await action();
+                  showToast('Restored!');
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Could not restore.');
+                }
+              }}
+              className="rounded-lg px-2.5 py-1 text-xs font-extrabold"
+              style={{ background: 'var(--cp-copper-strong)', color: 'var(--cp-on-accent)' }}
+            >
+              Undo (5m)
+            </button>
+            <button type="button" onClick={clearUndo} className="opacity-75 hover:opacity-100" aria-label="Dismiss undo">
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+      {toast ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 rounded-xl px-4 py-3 text-center text-sm font-semibold shadow-xl"
+          style={{ background: 'var(--cp-ink)', color: 'var(--cp-bg)' }}
+        >
+          {toast}
+        </div>
+      ) : null}
+    </>
+  );
 
   const authModalEl = (
     <AuthModal
@@ -533,9 +641,7 @@ export function App() {
             navigate({ name: 'class', classId: cid }, `/c/${cid}`);
           }}
           onResume={(p) => {
-            if (p.lastClassId) {
-              navigate({ name: 'class', classId: p.lastClassId }, `/c/${p.lastClassId}`);
-            }
+            void handleSwitchSavedProfile(p);
           }}
           onOpenPrivacy={() => navigate({ name: 'privacy' }, '/privacy')}
           onOpenTerms={() => navigate({ name: 'terms' }, '/terms')}
@@ -561,6 +667,7 @@ export function App() {
           savedProfiles={savedProfiles}
           onBack={() => navigate({ name: 'landing' }, '/')}
           onOpenRecover={() => navigate({ name: 'fix-access' }, '/fix-access')}
+          onSwitchSavedProfile={handleSwitchSavedProfile}
           onSuccess={async (info) => {
             setUserId(info.userId);
             const sb = getSupabase();
@@ -861,6 +968,7 @@ export function App() {
                   canEdit={canEdit}
                   readOnly={readOnly}
                   onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onOfferUndo={offerUndo}
                   onToast={showToast}
                 />
               )}
@@ -872,6 +980,7 @@ export function App() {
                   canModerate={canEdit}
                   readOnly={readOnly}
                   onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onOfferUndo={offerUndo}
                   onToast={showToast}
                 />
               )}
@@ -882,6 +991,7 @@ export function App() {
                   canEdit={canEdit}
                   readOnly={readOnly}
                   onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onOfferUndo={offerUndo}
                   onToast={showToast}
                 />
               )}
@@ -943,7 +1053,11 @@ export function App() {
                   onOpenFeedback={() => setShowFeedback(true)}
                   onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
                   onSwitchProfile={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
+                  onSwitchSavedProfile={handleSwitchSavedProfile}
+                  onForgetSavedProfile={handleForgetSavedProfile}
+                  onDeletedMyData={() => void handleDeletedMyData()}
                   onLeftOrDestroyed={(classId, msg) => {
+                    clearUndo();
                     setMyClasses((prev) => prev.filter((c) => c.id !== classId));
                     for (const p of listSavedProfiles()) {
                       if (p.lastClassId === classId) removeLocalProfile(p.id);

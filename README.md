@@ -15,8 +15,10 @@ WhatsApp already owns classroom messaging — **ClassPulse does not ask a whole 
 It is also designed around real **shared-phone constraints** highlighted by ASER 2024 (in rural India, **89.1%** of 14–16-year-olds reported a smartphone at home, yet only **31.4%** of smartphone users had their own phone):
 - **Zero registration wall:** join with a 6-character class code and a nickname (no forced phone number or email).
 - **1-tap WhatsApp Digest:** the monitor/teacher shares a clean formatted tomorrow-plan straight into the existing WhatsApp class group (no push-notification lock-in required).
-- **Shared-phone awareness:** active avatar, nickname, and class name stay visible in the header; students can switch profiles cleanly without leaking accounts.
-- **Lightweight & readable:** **Indigo Studio** design system (**22/22 WCAG AA/AAA contrast pairs**), light/dark themes, centered portal modals, EN/HI toggle, and **`< 200 KB` gzipped JS**.
+- **Shared-phone awareness:** active avatar, nickname, and class name stay visible in the header; **real 1-tap sibling switcher** swaps the Supabase auth session through `enqueueProfileSwitch()` with a monotonic epoch guard (prevents wrong-sibling writes) plus **Forget from this phone**.
+- **Honest update model (no push notifications yet):** when you open ClassPulse you always see the current live board; tap **Share to WhatsApp** to notify the class group manually.
+- **Self-service safety & control:** 5-minute **Undo** on timetable/override/homework/notice deletes, creator **Destroy class permanently** (with exact-name confirm + storage purge), member **Leave class**, and **Delete my personal data & sign out** inside Settings → Danger Zone.
+- **Lightweight & readable:** **Indigo Studio** design system (**22/22 WCAG AA/AAA contrast pairs**), light/dark themes, centered portal modals, EN/HI toggle, and **`170 KB` initial gzipped JS** (lazy-loaded tabs).
 
 ---
 

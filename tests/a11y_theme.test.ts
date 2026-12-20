@@ -115,4 +115,33 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(landing).toContain('onJoinWithCode');
     expect(landing).not.toContain("color: '#fff'");
   });
+
+  it('wires real shared-phone sibling profile switching, 5m undo, self-service data deletion, and honest Teacher view', () => {
+    const auth = readFileSync(resolve('src/lib/auth.ts'), 'utf8');
+    expect(auth).toContain('switchToLocalProfile');
+    expect(auth).toContain('enqueueProfileSwitch');
+    expect(auth).toContain('sb.auth.setSession');
+    expect(auth).toContain('broadcastProfileSwitched');
+
+    const join = readFileSync(resolve('src/views/JoinView.tsx'), 'utf8');
+    expect(join).toContain('onSwitchSavedProfile');
+
+    const settings = readFileSync(resolve('src/components/class/SettingsTab.tsx'), 'utf8');
+    expect(settings).toContain('onSwitchSavedProfile');
+    expect(settings).toContain('deleteMyAccountDataRpc');
+    expect(settings).toContain('Delete my personal data');
+
+    const delSql = readFileSync(resolve('supabase/migrations/20261220120000_delete_my_account_data.sql'), 'utf8');
+    expect(delSql).toContain('security definer');
+    expect(delSql).toContain('revoke all on function public.delete_my_account_data() from public, anon;');
+    expect(delSql).toContain("cm.role = 'creator'");
+
+    const app = readFileSync(resolve('src/App.tsx'), 'utf8');
+    expect(app).toContain('Undo (5m)');
+    expect(app).toContain('handleSwitchSavedProfile');
+
+    const teacher = readFileSync(resolve('src/views/TeacherPosterViews.tsx'), 'utf8');
+    expect(teacher).toContain('Members only');
+    expect(teacher).toContain('Protected by class RLS');
+  });
 });

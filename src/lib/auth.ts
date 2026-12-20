@@ -1,3 +1,5 @@
+import type { SavedProfile } from '../types';
+import { broadcastProfileSwitched, enqueueProfileSwitch, saveLocalProfile, setActiveProfileId } from './profiles';
 import { safeGetLocal, safeSetLocal } from './storage';
 import { getSupabase } from './supabase';
 
@@ -205,4 +207,50 @@ export async function linkGoogleIdentity(): Promise<{ ok: true } | { error: stri
 export async function signOutSession(): Promise<void> {
   const sb = getSupabase();
   if (sb) await sb.auth.signOut();
+}
+
+/**
+ * REAL shared-phone sibling/student profile switcher.
+ * Serialized through enqueueProfileSwitch() with monotonic epoch guard so
+ * async writes from the previous sibling can never leak into the next.
+ * Never falls back silently to another account if tokens are expired.
+ */
+export async function switchToLocalProfile(
+  profile: SavedProfile,
+): Promise<{ userId: string; email: string | null } | { error: string }> {
+  const sb = getSupabase();
+  if (!sb) return { error: 'Supabase is not configured.' };
+  if (!profile.accessToken || !profile.refreshToken) {
+    return { error: `Saved session for ${profile.displayName} has no active token — use Recover access or join again.` };
+  }
+
+  let result: { userId: string; email: string | null } | { error: string } = {
+    error: 'Could not switch profile.',
+  };
+
+  await enqueueProfileSwitch(async () => {
+    const { data, error } = await sb.auth.setSession({
+      access_token: profile.accessToken,
+      refresh_token: profile.refreshToken,
+    });
+    if (error || !data.session?.user) {
+      result = {
+        error: `Session for ${profile.displayName} expired — sign in or use Recover access.`,
+      };
+      return;
+    }
+    const s = data.session;
+    saveLocalProfile({
+      ...profile,
+      userId: s.user.id,
+      accessToken: s.access_token,
+      refreshToken: s.refresh_token,
+      updatedAt: Date.now(),
+    });
+    setActiveProfileId(profile.id);
+    broadcastProfileSwitched(profile.id);
+    result = { userId: s.user.id, email: s.user.email ?? null };
+  });
+
+  return result;
 }
