@@ -166,8 +166,8 @@ export async function prepareImageForAiOnce(
     return { ok: false, error: 'Please pick a photo (JPG, PNG, or WebP) for AI scanning.' };
   }
 
-  const maxDim = opts.maxDim ?? 1400;
-  const targetBytes = opts.targetBytes ?? 450 * 1024;
+  const maxDim = opts.maxDim ?? 2048;
+  const targetBytes = opts.targetBytes ?? 900 * 1024;
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -187,10 +187,10 @@ export async function prepareImageForAiOnce(
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
-  let quality = 0.86;
+  let quality = 0.90;
   let blob = await canvasToBlob(canvas, 'image/jpeg', quality);
-  while (blob.size > targetBytes && quality > 0.44) {
-    quality -= 0.1;
+  while (blob.size > targetBytes && quality > 0.62) {
+    quality -= 0.08;
     blob = await canvasToBlob(canvas, 'image/jpeg', quality);
   }
 
