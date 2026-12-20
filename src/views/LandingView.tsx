@@ -2,17 +2,22 @@ import {
   ArrowRight,
   Backpack,
   Check,
+  Download,
   HeartHandshake,
   MessageCircle,
   Moon,
   RotateCw,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
 } from 'lucide-react';
 import { useState } from 'react';
+import { ModalSheet } from '../components/Sheets';
 import { useI18n } from '../lib/i18n';
 import type { ClassRecord, SavedProfile, ThemeMode } from '../types';
+
+const APK_DOWNLOAD_URL = 'https://github.com/pavit12301611/classpulse/releases/latest/download/ClassPulse.apk';
 
 export function LandingView({
   savedProfiles,
@@ -58,6 +63,8 @@ export function LandingView({
   const [packed, setPacked] = useState<string[]>(['geom']);
   const [flipped, setFlipped] = useState(false);
   const [quickCode, setQuickCode] = useState('');
+  const [showApkModal, setShowApkModal] = useState(false);
+  const isInsideApk = typeof navigator !== 'undefined' && navigator.userAgent.includes('ClassPulseAPK');
   const lastProfile = savedProfiles[0];
 
   const togglePack = (id: string) =>
@@ -143,7 +150,7 @@ export function LandingView({
           className="cp-clay-pill flex items-center justify-between gap-2 rounded-full border px-3 py-2 backdrop-blur-xl sm:px-4"
           style={{ background: 'var(--cp-surface-glass)', borderColor: 'var(--cp-border)' }}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             <span
               className="flex h-9 w-9 shrink-0 items-center justify-center text-xs font-black text-white"
               style={{ background: 'var(--cp-grad-brand)', borderRadius: '14px 10px 14px 14px' }}
@@ -151,6 +158,18 @@ export function LandingView({
               CP
             </span>
             <span className="truncate text-sm font-black tracking-tight sm:text-base">ClassPulse</span>
+            {!isInsideApk && (
+              <button
+                type="button"
+                onClick={() => setShowApkModal(true)}
+                className="cp-btn cp-btn-secondary ml-0.5 min-h-[32px] gap-1 px-2.5 text-[11px] font-bold"
+                aria-label="Download Android app"
+              >
+                <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">App</span>
+                <span className="hidden sm:inline">Download app</span>
+              </button>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -494,6 +513,44 @@ export function LandingView({
           <button type="button" onClick={onOpenChangelog} className="hover:underline">What’s new</button>
         </div>
       </footer>
+
+      <ModalSheet open={showApkModal} title="ClassPulse Android App (.apk)" onClose={() => setShowApkModal(false)}>
+        <div className="space-y-3.5 text-sm">
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--cp-muted)' }}>
+            Optional direct Android app — identical live features, timetable, homework, notes, Privacy Policy, and zero trackers or ads.
+          </p>
+          <a
+            href={APK_DOWNLOAD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="cp-btn cp-btn-primary w-full justify-center"
+          >
+            <Download className="h-4 w-4" aria-hidden="true" /> Download ClassPulse.apk
+          </a>
+          <div className="rounded-2xl p-3 text-xs leading-relaxed" style={{ background: 'var(--cp-surface-alt)', color: 'var(--cp-muted)' }}>
+            <strong>How to install (30 seconds):</strong>
+            <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+              <li>Tap Download above and open <code>ClassPulse.apk</code>.</li>
+              <li>If Android asks, allow &ldquo;Install unknown apps&rdquo; once for your browser.</li>
+              <li>Sign in with your class code or Email OTP (Google Sign-In works best in Chrome).</li>
+            </ol>
+          </div>
+          <div className="flex items-center justify-between text-xs" style={{ color: 'var(--cp-muted)' }}>
+            <span>Package: <code>app.classpulse.school</code></span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowApkModal(false);
+                onOpenPrivacy();
+              }}
+              className="font-bold underline"
+              style={{ color: 'var(--cp-copper-strong)' }}
+            >
+              Privacy Policy
+            </button>
+          </div>
+        </div>
+      </ModalSheet>
     </div>
   );
 }
