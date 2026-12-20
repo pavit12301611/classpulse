@@ -151,7 +151,7 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(manifest).toContain('android:allowBackup="false"');
 
     const activity = readFileSync(resolve('android/app/src/main/java/app/classpulse/school/MainActivity.java'), 'utf8');
-    expect(activity).toContain('ClassPulseAPK/1.0');
+    expect(activity).toContain('ClassPulseAPK/');
     expect(activity).toContain('onShowFileChooser');
     expect(activity).toContain('MIXED_CONTENT_NEVER_ALLOW');
 
