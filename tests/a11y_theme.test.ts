@@ -177,4 +177,21 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(sheets).toContain('cp-modal-backdrop');
     expect(sheets).not.toContain('backdropFilter');
   });
+
+  it('implements true native App Mode onboarding (Privacy confirm -> Join/Create -> auto-open last class -> switcher)', () => {
+    const activity = readFileSync(resolve('android/app/src/main/java/app/classpulse/school/MainActivity.java'), 'utf8');
+    expect(activity).toContain('?app=1');
+    expect(activity).toContain('OVER_SCROLL_NEVER');
+
+    const welcome = readFileSync(resolve('src/views/AppWelcomeView.tsx'), 'utf8');
+    expect(welcome).toContain('Read full Privacy Policy');
+    expect(welcome).toContain('Join a class');
+    expect(welcome).toContain('Create a new class');
+
+    const app = readFileSync(resolve('src/App.tsx'), 'utf8');
+    expect(app).toContain('cp.v1.appPrivacyAccepted');
+    expect(app).toContain('cp.v1.lastActiveClassId');
+    expect(app).toContain('AppWelcomeView');
+    expect(app).toContain('Switch class & student');
+  });
 });
