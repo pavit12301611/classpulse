@@ -619,3 +619,31 @@ export async function submitFeedback(classId: string | null, userId: string, mes
   });
   if (error) throw new Error(error.message);
 }
+
+export async function destroyClassRpc(classId: string, confirmName: string): Promise<{ destroyed: boolean; name: string }> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Supabase is not configured');
+  const { data, error } = await sb.rpc('destroy_class', {
+    p_class_id: classId,
+    p_confirm_name: confirmName.trim(),
+  });
+  if (error) throw new Error(error.message);
+  const result = data as { destroyed?: boolean; name?: string; storage_paths?: string[] } | null;
+  const paths = Array.isArray(result?.storage_paths)
+    ? result.storage_paths.filter((p): p is string => typeof p === 'string' && p.length > 0)
+    : [];
+  if (paths.length > 0) {
+    // Best-effort cleanup of binary blobs in the private notes bucket
+    for (let i = 0; i < paths.length; i += 100) {
+      await sb.storage.from('notes').remove(paths.slice(i, i + 100)).catch(() => {});
+    }
+  }
+  return { destroyed: Boolean(result?.destroyed), name: result?.name ?? confirmName };
+}
+
+export async function leaveClassRpc(classId: string): Promise<void> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Supabase is not configured');
+  const { error } = await sb.rpc('leave_class', { p_class_id: classId });
+  if (error) throw new Error(error.message);
+}
