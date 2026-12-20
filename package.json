@@ -9,8 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "vitest run",
+    "test": "vitest run tests",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "seed": "echo 'Apply supabase/seed_showcase.sql in Supabase SQL Editor or via connector (idempotent, showcase only).'"
   },
   "dependencies": {
@@ -22,6 +23,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.0.9",
     "@types/react": "^19.0.6",
     "@types/react-dom": "^19.0.3",

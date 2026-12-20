@@ -70,8 +70,7 @@ create policy "gt_insert_member" on public.group_tasks
   for insert to authenticated
   with check (
     public.is_class_member(class_id)
-    and not public.is_showcase_class(class_id)
-    and not public.is_class_archived(class_id)
+    and public.is_class_writable(class_id)
     and created_by = (select auth.uid())
   );
 
@@ -79,8 +78,7 @@ create policy "gt_update_member" on public.group_tasks
   for update to authenticated
   using (
     public.is_class_member(class_id)
-    and not public.is_showcase_class(class_id)
-    and not public.is_class_archived(class_id)
+    and public.is_class_writable(class_id)
   )
   with check (public.is_class_member(class_id));
 
@@ -96,8 +94,7 @@ create policy "cd_insert_member" on public.class_doubts
   for insert to authenticated
   with check (
     public.is_class_member(class_id)
-    and not public.is_showcase_class(class_id)
-    and not public.is_class_archived(class_id)
+    and public.is_class_writable(class_id)
     and author_id = (select auth.uid())
   );
 
@@ -145,8 +142,7 @@ create policy "da_insert_member" on public.doubt_answers
   for insert to authenticated
   with check (
     public.is_class_member(class_id)
-    and not public.is_showcase_class(class_id)
-    and not public.is_class_archived(class_id)
+    and public.is_class_writable(class_id)
     and author_id = (select auth.uid())
   );
 
