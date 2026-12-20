@@ -71,14 +71,9 @@ export function AppWelcomeView({
         {/* App Brand Mark + Account Status Pill */}
         <div className="flex flex-col items-center text-center">
           <span
-            className="flex h-16 w-16 items-center justify-center overflow-hidden"
-            style={{
-              background: '#4A4DE6',
-              borderRadius: '20px',
-              boxShadow: 'var(--cp-shadow-glow)',
-            }}
+            className="flex h-20 w-20 items-center justify-center"
           >
-            <img src="/logo-mark.png" alt="" className="h-[114%] w-[114%] max-w-none object-cover" />
+            <img src="/logo-mark.png" alt="" className="h-20 w-20 object-contain drop-shadow-md" />
           </span>
           <h1 className="mt-4 text-2xl font-black tracking-tight">ClassPulse</h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>

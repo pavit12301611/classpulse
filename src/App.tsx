@@ -1056,11 +1056,10 @@ export function App() {
                 if (isAppMode) setShowClassSwitcher(true);
                 else navigate({ name: 'landing' }, '/');
               }}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[11px] shadow-sm"
-              style={{ background: '#4A4DE6' }}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center transition active:scale-95"
               aria-label={isAppMode ? 'Open class switcher' : 'Back to ClassPulse home'}
             >
-              <img src="/logo-mark.png" alt="" className="h-[114%] w-[114%] max-w-none object-cover" />
+              <img src="/logo-mark.png" alt="" className="h-10 w-10 object-contain drop-shadow-sm" />
             </button>
             <div className="min-w-0">
               {myClasses.length > 1 || isAppMode || savedProfiles.length > 1 ? (
