@@ -1,7 +1,7 @@
 {
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
-    { "source": "/((?!api/|assets/|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|icon\\.svg$|icon-192\\.png$|icon-512\\.png$|icon-512-maskable\\.png$|apple-touch-icon\\.png$|og-image\\.png$).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|favicon\\.ico$|favicon-16\\.png$|favicon-32\\.png$|favicon-64\\.png$|logo-mark\\.png$|brand-logo\\.png$|brand-logo-transparent\\.png$|icon\\.svg$|icon-192\\.png$|icon-512\\.png$|icon-512-maskable\\.png$|apple-touch-icon\\.png$|og-image\\.png$).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
