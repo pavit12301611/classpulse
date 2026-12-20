@@ -18,6 +18,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { AccountModal } from './components/AccountModal';
 import { AuthModal } from './components/AuthModal';
 import { HomeTab } from './components/class/HomeTab';
 import { CommandSearch, type JumpTab } from './components/CommandSearch';
@@ -115,7 +116,7 @@ function TabFallback() {
 type Route =
   | { name: 'landing' }
   | { name: 'join'; mode: 'join' | 'create'; code: string }
-  | { name: 'fix-access'; reason?: string }
+  | { name: 'fix-access'; reason?: string; initialTab?: 'email' | 'code' }
   | { name: 'class'; classId: string }
   | { name: 'teacher'; classId: string }
   | { name: 'poster'; classId: string; code: string | null }
@@ -131,7 +132,10 @@ function parseRoute(): Route {
     const mode = params.get('mode') === 'create' ? 'create' : 'join';
     return { name: 'join', mode, code: params.get('code') ?? '' };
   }
-  if (path.startsWith('/fix-access')) return { name: 'fix-access' };
+  if (path.startsWith('/fix-access')) {
+    const initialTab = params.get('tab') === 'email' ? 'email' : 'code';
+    return { name: 'fix-access', initialTab };
+  }
   if (path.startsWith('/privacy')) return { name: 'privacy' };
   if (path.startsWith('/terms')) return { name: 'terms' };
   const cMatch = path.match(/^\/c\/([^/]+)/);
@@ -174,6 +178,8 @@ export function App() {
   const [tab, setTab] = useState<JumpTab>('home');
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [authProvider, setAuthProvider] = useState<string | null>(null);
+  const [authBanner, setAuthBanner] = useState<string | null>(null);
   const [myClasses, setMyClasses] = useState<ClassRecord[]>([]);
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>(() => listSavedProfiles());
   const [snapshot, setSnapshot] = useState<ClassSnapshot | null>(null);
@@ -191,6 +197,7 @@ export function App() {
 
   // Sheets & Modals
   const [showAuth, setShowAuth] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showAbsent, setShowAbsent] = useState(false);
   const [showAi, setShowAi] = useState(false);
@@ -362,22 +369,77 @@ export function App() {
   }, [showToast]);
 
   // Passive auth listener (NEVER creates anon user automatically!)
+  // Shows unmistakable confirmation after Google OAuth / Email sign-in & strips ?code= from URL.
   useEffect(() => {
     const sb = getSupabase();
     if (!sb) return;
+    const initialParams = new URLSearchParams(window.location.search);
+    const hadOAuthCallback = initialParams.has('code') || window.location.hash.includes('access_token=');
+    const oauthErr = initialParams.get('error_description') || initialParams.get('error');
+    if (oauthErr) {
+      showToast(`Sign-in error: ${oauthErr}`);
+      const clean = isAppMode ? '/?app=1' : window.location.pathname;
+      window.history.replaceState({}, '', clean);
+    }
+
+    const extractProvider = (u: { app_metadata?: Record<string, unknown>; email?: string | null } | null | undefined): string | null => {
+      if (!u) return null;
+      const p = u.app_metadata?.provider;
+      if (typeof p === 'string' && p.length > 0) return p;
+      return u.email ? 'email' : 'guest';
+    };
+
+    const stripOAuthParams = () => {
+      const sp = new URLSearchParams(window.location.search);
+      let changed = false;
+      for (const k of ['code', 'state', 'error', 'error_description']) {
+        if (sp.has(k)) {
+          sp.delete(k);
+          changed = true;
+        }
+      }
+      if (changed || window.location.hash.includes('access_token=')) {
+        const qs = sp.toString();
+        window.history.replaceState({}, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+      }
+    };
+
+    let notifiedEmail: string | null = null;
     void sb.auth.getSession().then(({ data }) => {
       const u = data.session?.user;
       if (u) {
         setUserId(u.id);
         setUserEmail(u.email ?? null);
+        setAuthProvider(extractProvider(u));
+        if (hadOAuthCallback && u.email && notifiedEmail !== u.email) {
+          notifiedEmail = u.email;
+          setShowAuth(false);
+          setAuthBanner(`Signed in as ${u.email}`);
+          showToast(`Signed in as ${u.email}!`);
+          stripOAuthParams();
+        }
       }
     });
-    const { data } = sb.auth.onAuthStateChange((_ev, session) => {
-      setUserId(session?.user?.id ?? null);
-      setUserEmail(session?.user?.email ?? null);
+    const { data } = sb.auth.onAuthStateChange((ev, session) => {
+      const u = session?.user ?? null;
+      setUserId(u?.id ?? null);
+      setUserEmail(u?.email ?? null);
+      setAuthProvider(extractProvider(u));
+      if (ev === 'SIGNED_IN' && u?.email) {
+        if (hadOAuthCallback || notifiedEmail !== u.email) {
+          notifiedEmail = u.email;
+          setShowAuth(false);
+          setAuthBanner(`Signed in as ${u.email}`);
+          showToast(`Signed in as ${u.email}!`);
+        }
+        stripOAuthParams();
+      } else if (ev === 'SIGNED_OUT') {
+        notifiedEmail = null;
+        setAuthBanner(null);
+      }
     });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [isAppMode, showToast]);
 
   // Load user's joined classes for the My Classes dashboard on landing
   useEffect(() => {
@@ -654,9 +716,31 @@ export function App() {
         setUserId(uid);
         setUserEmail(email);
         bumpEpoch();
-        showToast(email ? `Welcome, ${email}!` : 'Signed in!');
+        if (email) setAuthBanner(`Signed in as ${email}`);
+        showToast(email ? `Signed in as ${email}!` : 'Signed in!');
       }}
-      onOpenRecoveryCode={() => navigate({ name: 'fix-access' }, '/fix-access')}
+      onOpenRecoveryCode={() => navigate({ name: 'fix-access', initialTab: 'code' }, '/fix-access?tab=code')}
+    />
+  );
+
+  const accountModalEl = (
+    <AccountModal
+      open={showAccount}
+      onClose={() => setShowAccount(false)}
+      userId={userId}
+      userEmail={userEmail}
+      authProvider={authProvider}
+      myClasses={myClasses}
+      savedProfiles={savedProfiles}
+      onOpenAuth={() => setShowAuth(true)}
+      onOpenRecoveryCode={() => navigate({ name: 'fix-access', initialTab: 'code' }, '/fix-access?tab=code')}
+      onOpenClass={(cid) => {
+        setTab('home');
+        safeSetLocal(LAST_CLASS_KEY, cid);
+        navigate({ name: 'class', classId: cid }, `/c/${cid}`);
+      }}
+      onSwitchSavedProfile={handleSwitchSavedProfile}
+      onSignOut={() => void handleSignOut()}
     />
   );
 
@@ -680,9 +764,13 @@ export function App() {
               onCreate={() => navigate({ name: 'join', mode: 'create', code: '' }, '/join?mode=create')}
               onTryDemo={handleTryDemo}
               onOpenAuth={() => setShowAuth(true)}
-              onOpenRecover={() => navigate({ name: 'fix-access' }, '/fix-access')}
+              onOpenAccount={() => setShowAccount(true)}
+              onOpenRecover={() => navigate({ name: 'fix-access', initialTab: 'code' }, '/fix-access?tab=code')}
               onOpenPrivacy={() => navigate({ name: 'privacy' }, '/privacy')}
               onOpenTerms={() => navigate({ name: 'terms' }, '/terms')}
+              userEmail={userEmail}
+              authBanner={authBanner}
+              onDismissAuthBanner={() => setAuthBanner(null)}
               myClasses={myClasses}
               savedProfiles={savedProfiles}
               onOpenClass={(cid) => {
@@ -695,6 +783,7 @@ export function App() {
             />
           </Suspense>
           {authModalEl}
+          {accountModalEl}
           {toastEl}
         </>
       );
@@ -705,10 +794,14 @@ export function App() {
         <LandingView
           savedProfiles={savedProfiles}
           userEmail={userEmail}
+          authBanner={authBanner}
+          onDismissAuthBanner={() => setAuthBanner(null)}
           myClasses={myClasses}
           theme={theme}
           onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           onOpenAuth={() => setShowAuth(true)}
+          onOpenAccount={() => setShowAccount(true)}
+          onOpenRecoveryCode={() => navigate({ name: 'fix-access', initialTab: 'code' }, '/fix-access?tab=code')}
           onSignOut={() => void handleSignOut()}
           busyDemo={busyDemo}
           onCreate={() => navigate({ name: 'join', mode: 'create', code: '' }, '/join?mode=create')}
@@ -734,6 +827,7 @@ export function App() {
           onToast={showToast}
         />
         {authModalEl}
+        {accountModalEl}
         <FeedbackSheet open={showFeedback} onClose={() => setShowFeedback(false)} classId={null} userId={userId} />
         <ChangelogSheet open={showChangelog} onClose={() => setShowChangelog(false)} />
         {toastEl}
@@ -750,7 +844,7 @@ export function App() {
           prefillCode={route.code}
           savedProfiles={savedProfiles}
           onBack={() => navigate({ name: 'landing' }, '/')}
-          onOpenRecover={() => navigate({ name: 'fix-access' }, '/fix-access')}
+          onOpenRecover={() => navigate({ name: 'fix-access', initialTab: 'code' }, '/fix-access?tab=code')}
           onSwitchSavedProfile={handleSwitchSavedProfile}
           onSuccess={async (info) => {
             setUserId(info.userId);
@@ -785,6 +879,7 @@ export function App() {
         <a href="#main-content" className="cp-skip-link">Skip to content</a>
         <FixAccessView
           reason={route.reason}
+          initialTab={route.initialTab ?? 'code'}
           onBack={() => navigate({ name: 'landing' }, '/')}
           onRecovered={(uid, msg) => {
             setUserId(uid);
@@ -975,7 +1070,21 @@ export function App() {
       </header>
 
       {/* Banners */}
-      <div className="mx-auto w-full max-w-4xl space-y-2 px-4 pt-3">
+      <div className="mx-auto w-full max-w-4xl space-y-2 px-3.5 pt-3 sm:px-6">
+        {authBanner && (
+          <div
+            className="flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs font-bold"
+            style={{
+              background: 'var(--cp-success-soft)',
+              borderColor: 'color-mix(in srgb, var(--cp-success) 38%, transparent)',
+              color: 'var(--cp-success)',
+            }}
+            role="status"
+          >
+            <span className="min-w-0 break-all">✓ {authBanner}</span>
+            <button type="button" onClick={() => setAuthBanner(null)} className="shrink-0 underline">OK</button>
+          </div>
+        )}
         {createdBanner && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 text-sm" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
             <span>
@@ -1293,6 +1402,32 @@ export function App() {
 
       <ModalSheet open={showClassSwitcher} title="Switch class & student" onClose={() => setShowClassSwitcher(false)}>
         <div className="space-y-3">
+          {/* Account status strip */}
+          <div
+            className="flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs"
+            style={{
+              borderColor: userEmail
+                ? 'color-mix(in srgb, var(--cp-success) 35%, transparent)'
+                : 'var(--cp-border)',
+              background: userEmail ? 'var(--cp-success-soft)' : 'var(--cp-surface-alt)',
+            }}
+          >
+            <span className="min-w-0 truncate font-bold" style={{ color: userEmail ? 'var(--cp-success)' : 'var(--cp-muted)' }}>
+              {userEmail ? `● Signed in: ${userEmail}` : '○ Guest session (device only)'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowClassSwitcher(false);
+                if (userEmail) setShowAccount(true);
+                else setShowAuth(true);
+              }}
+              className="shrink-0 font-extrabold underline"
+              style={{ color: 'var(--cp-copper-strong)' }}
+            >
+              {userEmail ? 'Account' : 'Sign in'}
+            </button>
+          </div>
           {myClasses.length > 0 && (
             <div className="space-y-2">
               <p className="text-[11px] font-extrabold uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>
@@ -1447,6 +1582,7 @@ export function App() {
         userId={userId}
       />
 
+      {accountModalEl}
       {toastEl}
     </div>
   );

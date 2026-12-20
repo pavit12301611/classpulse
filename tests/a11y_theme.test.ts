@@ -223,4 +223,30 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     const sheets = readFileSync(resolve('src/components/Sheets.tsx'), 'utf8');
     expect(sheets).toContain('items-end justify-center');
   });
+
+  it('shows sign-in confirmation, AccountModal status, visible 12-char recovery code entry, and wrapping buttons', () => {
+    const account = readFileSync(resolve('src/components/AccountModal.tsx'), 'utf8');
+    expect(account).toContain('Your Account');
+    expect(account).toContain('Signed in');
+    expect(account).toContain('Enter 12-char recovery code');
+
+    const fixAccess = readFileSync(resolve('src/views/FixAccessView.tsx'), 'utf8');
+    expect(fixAccess).toContain("initialTab = 'code'");
+
+    const app = readFileSync(resolve('src/App.tsx'), 'utf8');
+    expect(app).toContain('AccountModal');
+    expect(app).toContain('Signed in as ');
+    expect(app).toContain('/fix-access?tab=code');
+
+    const landing = readFileSync(resolve('src/views/LandingView.tsx'), 'utf8');
+    expect(landing).toContain('Have a 12-char recovery code?');
+    expect(landing).toContain('onOpenAccount');
+
+    const settings = readFileSync(resolve('src/components/class/SettingsTab.tsx'), 'utf8');
+    expect(settings).toContain('Generate 12-char recovery code');
+    expect(settings).toContain('Copy code');
+
+    const css = readFileSync(resolve('src/index.css'), 'utf8');
+    expect(css).toContain('white-space: normal;');
+  });
 });

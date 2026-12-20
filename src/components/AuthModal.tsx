@@ -216,7 +216,7 @@ export function AuthModal({
             className="inline-flex items-center gap-1 font-semibold underline"
             style={{ color: 'var(--cp-copper-strong)' }}
           >
-            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Migrate access
+            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" /> Enter 12-char recovery code
           </button>
         </div>
       </div>

@@ -319,10 +319,16 @@ export function SettingsTab({
             {t('saveAccess')}
           </h2>
           {userEmail ? (
-            <p className="rounded-lg p-3 text-sm" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
-              Saved with email: <strong>{userEmail}</strong>
+            <div className="rounded-xl p-3 text-sm" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
+              <p className="text-[11px] font-bold uppercase tracking-wider">Signed in</p>
+              <p className="mt-0.5 break-all font-bold">{userEmail}</p>
+            </div>
+          ) : (
+            <p className="rounded-xl p-3 text-xs font-semibold" style={{ background: 'var(--cp-surface-alt)', color: 'var(--cp-muted)' }}>
+              Guest session (device only) — link an email or generate a 12-char recovery code below so you never lose your classes.
             </p>
-          ) : otpSent ? (
+          )}
+          {userEmail ? null : otpSent ? (
             <form onSubmit={handleSaveEmailVerify} className="space-y-2.5">
               <input
                 className="cp-input font-mono text-lg tracking-widest"
@@ -380,14 +386,37 @@ export function SettingsTab({
             </button>
           )}
 
-          <div className="border-t pt-3" style={{ borderColor: 'var(--cp-border)' }}>
-            <button type="button" onClick={handleGenerateRecoveryCode} disabled={busy} className="cp-btn cp-btn-gold w-full text-xs">
-              <KeyRound className="h-4 w-4" /> Generate one-time 12-char recovery code (no email)
+          <div className="space-y-2.5 border-t pt-3" style={{ borderColor: 'var(--cp-border)' }}>
+            <button
+              type="button"
+              onClick={handleGenerateRecoveryCode}
+              disabled={busy}
+              className="cp-btn cp-btn-gold w-full justify-center py-2.5 text-xs leading-snug"
+            >
+              <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Generate 12-char recovery code</span>
             </button>
             {recoveryCode && (
-              <div className="mt-3 rounded-lg border-2 border-dashed p-3 text-center" style={{ borderColor: 'var(--cp-copper)', background: 'var(--cp-gold-soft)' }}>
-                <p className="text-[11px] font-semibold uppercase">Write this down once — never shown again</p>
-                <p className="mt-1 font-mono text-xl font-extrabold tracking-widest">{recoveryCode}</p>
+              <div
+                className="overflow-hidden rounded-2xl border-2 border-dashed p-3.5 text-center"
+                style={{ borderColor: 'var(--cp-copper)', background: 'var(--cp-gold-soft)' }}
+              >
+                <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>
+                  Write this down once — never shown again
+                </p>
+                <p className="mt-1.5 break-all font-mono text-lg font-extrabold tracking-widest sm:text-xl">
+                  {recoveryCode}
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard?.writeText(recoveryCode);
+                    onToast('Recovery code copied!');
+                  }}
+                  className="cp-btn cp-btn-secondary mt-2.5 min-h-[36px] px-3 text-xs"
+                >
+                  <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Copy code
+                </button>
               </div>
             )}
           </div>
