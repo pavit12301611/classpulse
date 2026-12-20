@@ -272,6 +272,96 @@ export async function deleteTimetablePeriod(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+function normalizeTimeHHMM(raw: string | null | undefined, fallbackHour: number): string {
+  if (typeof raw === 'string') {
+    const m = raw.trim().match(/^(\d{1,2}):(\d{2})/);
+    if (m) {
+      const h = Math.min(23, Math.max(0, Number(m[1])));
+      const min = Math.min(59, Math.max(0, Number(m[2])));
+      return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    }
+  }
+  const h = Math.min(22, Math.max(0, fallbackHour));
+  return `${String(h).padStart(2, '0')}:00`;
+}
+
+function bumpTimeMinutes(hhmm: string, addMinutes: number): string {
+  const [hStr, mStr] = hhmm.split(':');
+  const total = Math.min(23 * 60 + 59, (Number(hStr) || 0) * 60 + (Number(mStr) || 0) + addMinutes);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+export async function applyTimetablePeriodsBatch(input: {
+  classId: string;
+  userId: string;
+  replaceExisting: boolean;
+  periods: Array<{
+    weekday: number;
+    start_time: string | null;
+    end_time: string | null;
+    subject: string;
+    teacher?: string | null;
+    room?: string | null;
+  }>;
+}): Promise<number> {
+  const sb = getSupabase();
+  if (!sb) throw new Error('Supabase is not configured');
+
+  const dayCount = new Map<number, number>();
+  const dedup = new Map<string, {
+    class_id: string;
+    weekday: number;
+    start_time: string;
+    end_time: string;
+    subject: string;
+    teacher: string | null;
+    room: string | null;
+    edited_by: string;
+  }>();
+
+  for (const p of input.periods) {
+    const wd = Number(p.weekday);
+    const subj = (p.subject || '').trim().slice(0, 80);
+    if (!Number.isInteger(wd) || wd < 0 || wd > 6 || !subj) continue;
+    const slotIdx = dayCount.get(wd) ?? 0;
+    dayCount.set(wd, slotIdx + 1);
+
+    let start = normalizeTimeHHMM(p.start_time, 8 + (slotIdx % 10));
+    let end = p.end_time ? normalizeTimeHHMM(p.end_time, 9 + (slotIdx % 10)) : bumpTimeMinutes(start, 45);
+    if (end <= start) end = bumpTimeMinutes(start, 45);
+    if (end <= start) {
+      start = '23:00';
+      end = '23:45';
+    }
+
+    // Deduplicate (weekday, start_time) inside the batch so Postgres upsert never errors
+    dedup.set(`${wd}|${start}`, {
+      class_id: input.classId,
+      weekday: wd,
+      start_time: start,
+      end_time: end,
+      subject: subj,
+      teacher: p.teacher?.trim() ? p.teacher.trim().slice(0, 80) : null,
+      room: p.room?.trim() ? p.room.trim().slice(0, 40) : null,
+      edited_by: input.userId,
+    });
+  }
+
+  const rows = Array.from(dedup.values());
+  if (rows.length === 0) throw new Error('No valid timetable periods to save.');
+
+  if (input.replaceExisting) {
+    const { error: delErr } = await sb.from('timetable_periods').delete().eq('class_id', input.classId);
+    if (delErr) throw new Error(delErr.message);
+  }
+
+  const { error } = await sb.from('timetable_periods').upsert(rows, {
+    onConflict: 'class_id,weekday,start_time',
+  });
+  if (error) throw new Error(error.message);
+  return rows.length;
+}
+
 export async function createDayOverride(input: {
   classId: string;
   date: string;

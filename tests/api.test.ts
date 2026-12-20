@@ -263,4 +263,157 @@ describe('/api/ai serverless handler', () => {
     expect(res.body.provider).toBe('groq');
     expect(fetchMock.mock.calls[1]![0]).toBe('https://api.groq.com/openai/v1/models');
   });
+
+  it('rejects SVG, remote URLs (SSRF), and oversized payloads in imageDataUrl', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => ({ ok: true, json: async () => googleUser })));
+
+    const resSvg = createMockRes();
+    await aiHandler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok' },
+        body: { task: 'parse_timetable', imageDataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' },
+      },
+      resSvg,
+    );
+    expect(resSvg.statusCode).toBe(400);
+
+    const resUrl = createMockRes();
+    await aiHandler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok' },
+        body: { task: 'parse_timetable', imageDataUrl: 'https://evil.example.com/pic.jpg' },
+      },
+      resUrl,
+    );
+    expect(resUrl.statusCode).toBe(400);
+
+    const resBig = createMockRes();
+    await aiHandler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok' },
+        body: {
+          task: 'parse_timetable',
+          imageDataUrl: `data:image/jpeg;base64,${'A'.repeat(3_200_050)}`,
+        },
+      },
+      resBig,
+    );
+    expect(resBig.statusCode).toBe(413);
+  });
+
+  it('routes one-time timetable photo scan to Groq vision model and sets imageDiscarded: true', async () => {
+    process.env.GROQ_API_KEY = 'gsk_test_key_1234567890';
+    const tinyJpegUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => googleUser })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ allowed: true, used: 3, limit: 20, remaining: 17 }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: '{"periods":[{"weekday":1,"start_time":"08:00","end_time":"08:45","subject":"Science","teacher":"Mr. Rao","room":"Lab 1"}],"notes":"parsed"}',
+              },
+            },
+          ],
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = createMockRes();
+    await aiHandler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok' },
+        body: {
+          task: 'parse_timetable',
+          mode: 'platform',
+          prompt: 'Only Class 10-A row',
+          imageDataUrl: tinyJpegUrl,
+        },
+      },
+      res,
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.body.imageDiscarded).toBe(true);
+    expect(res.body.model).toBe('qwen/qwen3.8-27b');
+    expect(JSON.stringify(res.body)).not.toContain(tinyJpegUrl);
+    const llmBody = JSON.parse(fetchMock.mock.calls[2]![1].body as string);
+    expect(llmBody.model).toBe('qwen/qwen3.8-27b');
+    expect(llmBody.messages[1].content[0].text).toContain('Only Class 10-A row');
+    expect(llmBody.messages[1].content[1].image_url.url).toBe(tinyJpegUrl);
+  });
+
+  it('parses syllabus and notices JSON with BYOK custom model override', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => googleUser })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: '{"title":"Term 2 Syllabus","items":[{"subject":"Maths","chapters":["Triangles","Circles"],"notes":"20 marks"}],"notes":"ok"}',
+              },
+            },
+          ],
+        }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => googleUser })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: '{"items":[{"target":"assignment","title":"Ch 4 Worksheet","subject":"Physics","body":"Q1-Q5","due_on":"2026-12-22","pinned":false}],"notes":"ok"}',
+              },
+            },
+          ],
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const resSyl = createMockRes();
+    await aiHandler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok' },
+        body: {
+          task: 'parse_syllabus',
+          mode: 'byok',
+          provider: 'gemini',
+          model: 'gemini-3.6-flash',
+          apiKey: 'AIzaSyValidTestKey1234567890',
+          prompt: 'Maths chapters only',
+        },
+      },
+      resSyl,
+    );
+    expect(resSyl.statusCode).toBe(200);
+    expect(resSyl.body.model).toBe('gemini-3.6-flash');
+    expect((resSyl.body.parsed as { title: string }).title).toBe('Term 2 Syllabus');
+
+    const resNot = createMockRes();
+    await aiHandler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok' },
+        body: {
+          task: 'parse_notices',
+          mode: 'byok',
+          provider: 'openai',
+          apiKey: 'sk-valid-length-key-123456789',
+          prompt: 'Physics Ch 4 Worksheet due 22 Dec',
+        },
+      },
+      resNot,
+    );
+    expect(resNot.statusCode).toBe(200);
+    expect(resNot.body.model).toBe('gpt-6-luna');
+    expect((resNot.body.parsed as { items: Array<{ target: string }> }).items[0]?.target).toBe('assignment');
+  });
 });

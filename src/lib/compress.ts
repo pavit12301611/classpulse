@@ -150,3 +150,63 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
+
+/**
+ * Prepares an image strictly IN MEMORY as a compact color JPEG data URL for
+ * one-time AI vision scanning (timetable / datesheet / syllabus / circular).
+ * NEVER writes to storage, IndexedDB, localStorage, or Supabase.
+ */
+export async function prepareImageForAiOnce(
+  file: File,
+  opts: { maxDim?: number; targetBytes?: number } = {},
+): Promise<{ ok: true; dataUrl: string; approxBytes: number; width: number; height: number } | { ok: false; error: string }> {
+  const check = await validateUploadFile(file);
+  if (!check.ok) return check;
+  if (!check.mime.startsWith('image/')) {
+    return { ok: false, error: 'Please pick a photo (JPG, PNG, or WebP) for AI scanning.' };
+  }
+
+  const maxDim = opts.maxDim ?? 1400;
+  const targetBytes = opts.targetBytes ?? 450 * 1024;
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    bitmap.close();
+    return { ok: false, error: 'Could not read image on this device.' };
+  }
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  let quality = 0.86;
+  let blob = await canvasToBlob(canvas, 'image/jpeg', quality);
+  while (blob.size > targetBytes && quality > 0.44) {
+    quality -= 0.1;
+    blob = await canvasToBlob(canvas, 'image/jpeg', quality);
+  }
+
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not prepare photo for AI.'));
+    reader.readAsDataURL(blob);
+  });
+
+  // Release canvas backing memory immediately
+  canvas.width = 0;
+  canvas.height = 0;
+
+  if (!/^data:image\/jpeg;base64,/.test(dataUrl)) {
+    return { ok: false, error: 'Could not encode photo safely. Try a JPG or PNG image.' };
+  }
+  return { ok: true, dataUrl, approxBytes: blob.size, width, height };
+}

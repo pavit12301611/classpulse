@@ -1,4 +1,4 @@
-import { AlertCircle, Check, Clock, Plus, Share2, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, Clock, Plus, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { createAssignment, deleteAssignment, toggleAssignmentDone } from '../../lib/api';
 import { buildWhatsAppShareUrl, shareOrCopyText } from '../../lib/code';
@@ -17,6 +17,7 @@ export function RadarTab({
   onRefresh,
   onToast,
   onOfferUndo,
+  onOpenAiDatesheet,
 }: {
   snapshot: ClassSnapshot;
   clock: ServerClock;
@@ -26,6 +27,7 @@ export function RadarTab({
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
   onOfferUndo?: (label: string, undo: () => Promise<void>) => void;
+  onOpenAiDatesheet?: () => void;
 }) {
   const { t } = useI18n();
   const [showAdd, setShowAdd] = useState(false);
@@ -111,9 +113,16 @@ export function RadarTab({
           </p>
         </div>
         {!readOnly && userId && (
-          <button type="button" onClick={() => setShowAdd(true)} className="cp-btn cp-btn-primary min-h-[40px] px-3 text-sm">
-            <Plus className="h-4 w-4" aria-hidden="true" /> {t('addHomework')}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {onOpenAiDatesheet && (
+              <button type="button" onClick={onOpenAiDatesheet} className="cp-btn cp-btn-secondary min-h-[40px] px-3 text-xs">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> AI Scan
+              </button>
+            )}
+            <button type="button" onClick={() => setShowAdd(true)} className="cp-btn cp-btn-primary min-h-[40px] px-3 text-sm">
+              <Plus className="h-4 w-4" aria-hidden="true" /> {t('addHomework')}
+            </button>
+          </div>
         )}
       </div>
 

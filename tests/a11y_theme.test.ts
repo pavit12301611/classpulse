@@ -256,4 +256,25 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(sheets).toContain('}, [open]);');
     expect(sheets).not.toContain('}, [open, onClose]);');
   });
+
+  it('supports transient one-time AI image scanning without saving images to storage or DB', () => {
+    const brain = readFileSync(resolve('src/components/class/ClassBrainModal.tsx'), 'utf8');
+    expect(brain).toContain('prepareImageForAiOnce');
+    expect(brain).toContain('clearTransientImage');
+    expect(brain).toContain('NOT saved to database');
+    expect(brain).toContain('parse_syllabus');
+    expect(brain).toContain('parse_notices');
+    expect(brain).toContain('applyTimetablePeriodsBatch');
+    expect(brain).not.toContain('uploadNoteBinary');
+    expect(brain).not.toContain('.storage.');
+
+    const timetable = readFileSync(resolve('src/components/class/TimetableTab.tsx'), 'utf8');
+    const radar = readFileSync(resolve('src/components/class/RadarTab.tsx'), 'utf8');
+    const board = readFileSync(resolve('src/components/class/BoardTab.tsx'), 'utf8');
+    const notes = readFileSync(resolve('src/components/class/NotesNoticesTab.tsx'), 'utf8');
+    expect(timetable).toContain('onOpenAiScan');
+    expect(radar).toContain('onOpenAiDatesheet');
+    expect(board).toContain('onOpenAiDatesheet');
+    expect(notes).toContain('onOpenAiScan');
+  });
 });

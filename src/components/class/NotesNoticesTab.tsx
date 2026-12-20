@@ -25,6 +25,7 @@ export function NotesNoticesTab({
   onRefresh,
   onToast,
   onOfferUndo,
+  onOpenAiScan,
 }: {
   snapshot: ClassSnapshot;
   userId: string | null;
@@ -33,6 +34,7 @@ export function NotesNoticesTab({
   onRefresh: () => Promise<void>;
   onToast: (msg: string) => void;
   onOfferUndo?: (label: string, undo: () => Promise<void>) => void;
+  onOpenAiScan?: (task: 'parse_syllabus' | 'parse_notices') => void;
 }) {
   const { t } = useI18n();
   const [subTab, setSubTab] = useState<'notices' | 'notes'>('notices');
@@ -198,14 +200,26 @@ export function NotesNoticesTab({
         </div>
 
         {!readOnly && userId && (
-          <button
-            type="button"
-            onClick={() => (subTab === 'notices' ? setShowAddNotice(true) : setShowAddNote(true))}
-            className="cp-btn cp-btn-primary min-h-[40px] px-3 text-sm"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {subTab === 'notices' ? t('addNotice') : t('addNote')}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {onOpenAiScan && (
+              <button
+                type="button"
+                onClick={() => onOpenAiScan(subTab === 'notes' ? 'parse_syllabus' : 'parse_notices')}
+                className="cp-btn cp-btn-secondary min-h-[40px] px-3 text-xs"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                {subTab === 'notes' ? 'AI Syllabus' : 'AI Scan'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => (subTab === 'notices' ? setShowAddNotice(true) : setShowAddNote(true))}
+              className="cp-btn cp-btn-primary min-h-[40px] px-3 text-sm"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {subTab === 'notices' ? t('addNotice') : t('addNote')}
+            </button>
+          </div>
         )}
       </div>
 
