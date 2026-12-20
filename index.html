@@ -3,25 +3,71 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="description" content="ClassPulse — one shared brain for every classroom. Live timetable, deadline radar, notices, notes, bag packer, and daily WhatsApp digest. No registration wall." />
+    <meta name="description" content="ClassPulse — one shared brain for every classroom. Free live timetable, deadline radar, PDF to MCQ quiz generator, school bag packer, class chat, and daily WhatsApp digest. No registration wall." />
+    <meta name="application-name" content="ClassPulse" />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://classpulse-blond.vercel.app/" />
+    <link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
 
     <!-- Open Graph / Social preview -->
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:site_name" content="ClassPulse" />
     <meta property="og:title" content="ClassPulse — One code for your whole class" />
-    <meta property="og:description" content="Live timetable, deadline radar, notices, notes, bag packer, and daily WhatsApp digest in one shared classroom desk." />
+    <meta property="og:description" content="Live timetable, deadline radar, PDF to MCQ quiz, notices, notes, bag packer, and daily WhatsApp digest in one shared classroom desk." />
     <meta property="og:url" content="https://classpulse-blond.vercel.app/" />
     <meta property="og:image" content="https://classpulse-blond.vercel.app/og-image.png" />
+    <meta property="og:image:alt" content="ClassPulse — One code for your whole class" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
 
     <!-- Twitter / X card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="ClassPulse — One code for your whole class" />
-    <meta name="twitter:description" content="Live timetable, deadline radar, notices, notes, bag packer, and daily WhatsApp digest in one shared classroom desk." />
+    <meta name="twitter:description" content="Live timetable, deadline radar, PDF to MCQ quiz, notices, notes, bag packer, and daily WhatsApp digest in one shared classroom desk." />
     <meta name="twitter:image" content="https://classpulse-blond.vercel.app/og-image.png" />
+    <meta name="twitter:image:alt" content="ClassPulse — One code for your whole class" />
+
+    <!-- Structured Data (non-executable JSON-LD for Google Rich Results) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "ClassPulse",
+            "url": "https://classpulse-blond.vercel.app/",
+            "description": "One shared brain for every classroom — live timetable, deadline radar, PDF to MCQ quiz, school bag packer, class chat, and daily WhatsApp digest.",
+            "inLanguage": ["en", "hi"]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "ClassPulse",
+            "url": "https://classpulse-blond.vercel.app/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web, Android",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "INR"
+            },
+            "image": "https://classpulse-blond.vercel.app/og-image.png",
+            "logo": "https://classpulse-blond.vercel.app/icon-512.png",
+            "description": "Free shared classroom app for students and teachers with live timetable, deadline radar, notices, notes, PDF to MCQ quiz generator, school bag packer, and daily WhatsApp digest. No registration wall.",
+            "featureList": [
+              "Live class timetable with one shared class code",
+              "Exam and assignment deadline radar",
+              "PDF to MCQ quiz generator (offline and AI modes)",
+              "Next-day school bag packer checklist",
+              "Moderated class chat and notices board",
+              "Daily WhatsApp digest",
+              "English and Hindi support"
+            ]
+          }
+        ]
+      }
+    </script>
 
     <!-- Icons & PWA -->
     <meta name="theme-color" content="#EEF1F8" media="(prefers-color-scheme: light)" />
@@ -59,6 +105,25 @@
   <body>
     <a href="#main-content" class="skip-link">Skip to main content</a>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:720px;margin:2rem auto;padding:1.5rem;font-family:system-ui,-apple-system,sans-serif;line-height:1.6;color:#0f172a">
+        <h1>ClassPulse — One code for your whole class</h1>
+        <p>ClassPulse is a free shared classroom app for students and teachers. Join with one class code — no registration wall required.</p>
+        <ul>
+          <li><strong>Live Timetable:</strong> Always know the current and next period across the whole class.</li>
+          <li><strong>Deadline Radar:</strong> Track upcoming homework, assignments, tests, and datesheets in one place.</li>
+          <li><strong>PDF to Quiz:</strong> Generate MCQs from study PDFs offline or with AI.</li>
+          <li><strong>School Bag Packer:</strong> Auto-built next-day notebook and textbook checklist.</li>
+          <li><strong>Class Chat &amp; Notices:</strong> School-safe announcements, notes, and doubts board.</li>
+          <li><strong>Daily WhatsApp Digest:</strong> One-tap summary to share with classmates and parents.</li>
+        </ul>
+        <p>
+          Try the live demo with code <strong>10-DEMO</strong> ·
+          <a href="/privacy">Privacy Policy</a> ·
+          <a href="/terms">Terms of Use</a>
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
