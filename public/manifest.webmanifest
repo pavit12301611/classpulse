@@ -4,7 +4,7 @@
   "description": "One shared brain for every classroom — timetable, deadline radar, notices, notes, bag packer, and WhatsApp digest.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F4F6FB",
+  "background_color": "#EEF1F8",
   "theme_color": "#4F46E5",
   "orientation": "portrait-primary",
   "icons": [

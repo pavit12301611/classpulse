@@ -1076,10 +1076,14 @@ export function App() {
         ) : null}
       </main>
 
-      {/* Bottom Navigation Bar — soft clay dock */}
+      {/* Bottom Navigation Bar — plush soft clay dock */}
       <nav
-        className="no-print fixed bottom-0 left-0 right-0 z-30 rounded-t-[26px] border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md"
-        style={{ background: 'var(--cp-surface-glass)', borderColor: 'var(--cp-border)', boxShadow: '0 -8px 24px rgba(105,86,62,0.08)' }}
+        className="no-print fixed bottom-0 left-0 right-0 z-30 rounded-t-[30px] border-t px-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl"
+        style={{
+          background: 'var(--cp-surface-glass)',
+          borderColor: 'var(--cp-border)',
+          boxShadow: '0 -12px 30px rgba(67,76,122,0.12), inset 0 2px 3px rgba(255,255,255,0.45)',
+        }}
         aria-label="Class navigation"
       >
         <div className="mx-auto grid max-w-4xl grid-cols-5 gap-1">
