@@ -220,6 +220,10 @@ export function HomeTab({
               </button>
             )}
           </div>
+          <p className="mt-2.5 text-[11px] tabular-nums" style={{ color: 'var(--cp-muted)' }}>
+            Synced {new Date(snapshot.fetchedAtMs).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+            {snapshot.classRecord.is_showcase ? ' · Read-only demo' : ' · Spot a mistake? Flag in Timetable'}
+          </p>
         </section>
 
         {/* Progress Ring Card */}
