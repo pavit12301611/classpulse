@@ -1,4 +1,4 @@
-import { CheckCircle2, Headphones, Layers, Pause, Play, Plus, RotateCw, Trash2, Wand2, XCircle } from 'lucide-react';
+import { CheckCircle2, FileUp, Headphones, Layers, Pause, Play, Plus, RotateCw, Trash2, Wand2, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createManualQuiz, deleteQuiz, submitQuizAttempt } from '../../lib/api';
 import { buildMcqsFromCards, extractCardsFromNoteText } from '../../lib/noteToCards';
@@ -17,6 +17,7 @@ export function QuizTab({
   canModerate,
   readOnly,
   onRefresh,
+  onOpenPdfQuiz,
   onToast,
 }: {
   snapshot: ClassSnapshot;
@@ -24,6 +25,7 @@ export function QuizTab({
   canModerate: boolean;
   readOnly: boolean;
   onRefresh: () => Promise<void>;
+  onOpenPdfQuiz?: () => void;
   onToast: (msg: string) => void;
 }) {
   const [activeQuiz, setActiveQuiz] = useState<Quiz | null>(null);
@@ -269,16 +271,39 @@ export function QuizTab({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {onOpenPdfQuiz && (
+            <button type="button" onClick={onOpenPdfQuiz} className="cp-btn cp-btn-primary min-h-[40px] px-3 text-xs">
+              <FileUp className="h-3.5 w-3.5" aria-hidden="true" /> PDF → Quiz
+            </button>
+          )}
           <button type="button" onClick={() => setShowExtract(true)} className="cp-btn cp-btn-gold min-h-[40px] px-3 text-xs">
             <Wand2 className="h-3.5 w-3.5" aria-hidden="true" /> Notes → Cards
           </button>
           {!readOnly && userId && (
-            <button type="button" onClick={() => setShowBuild(true)} className="cp-btn cp-btn-primary min-h-[40px] px-3 text-xs">
+            <button type="button" onClick={() => setShowBuild(true)} className="cp-btn cp-btn-secondary min-h-[40px] px-3 text-xs">
               <Plus className="h-4 w-4" aria-hidden="true" /> Build quiz
             </button>
           )}
         </div>
       </div>
+
+      {/* PDF Questionnaire Studio Hero Strip */}
+      {onOpenPdfQuiz && (
+        <section className="cp-card-elevated p-4" style={{ borderLeft: '4px solid var(--cp-copper)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <span className="cp-pill">New · Offline (No API) or AI</span>
+              <h3 className="text-sm font-extrabold">Upload any PDF → Perfect Practice Questionnaire</h3>
+              <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+                Generates MCQs, Fill-in-the-Blanks, True/False &amp; Short Answer papers with Answer Keys &amp; Hints — read locally in browser memory, never uploaded to DB.
+              </p>
+            </div>
+            <button type="button" onClick={onOpenPdfQuiz} className="cp-btn cp-btn-primary min-h-[40px] px-4 text-xs">
+              <FileUp className="h-4 w-4" aria-hidden="true" /> Open PDF Studio
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Instant Note-to-Flashcard Hero Strip */}
       <section className="cp-card p-4" style={{ background: 'var(--cp-grad-soft)' }}>

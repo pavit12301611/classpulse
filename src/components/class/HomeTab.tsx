@@ -4,15 +4,17 @@ import {
   CalendarClock,
   CheckCircle2,
   Copy,
+  FileUp,
   Flag,
-  Headphones,
   HeartHandshake,
   Megaphone,
+  MessagesSquare,
   Search,
   Share2,
   Sparkles,
   Volume2,
   VolumeX,
+  Wind,
 } from 'lucide-react';
 import { useState } from 'react';
 import { buildDigestText, buildWhatsAppShareUrl, shareOrCopyText } from '../../lib/code';
@@ -43,6 +45,10 @@ export function HomeTab({
   onOpenQuiz,
   onOpenBag,
   onOpenAbsent,
+  onOpenChat,
+  onOpenAiChat,
+  onOpenPdfQuiz,
+  onOpenFocus,
   onOpenDigest,
   onOpenSearch,
   onCloneSandbox,
@@ -57,6 +63,10 @@ export function HomeTab({
   onOpenQuiz: () => void;
   onOpenBag: () => void;
   onOpenAbsent: () => void;
+  onOpenChat: () => void;
+  onOpenAiChat: () => void;
+  onOpenPdfQuiz: () => void;
+  onOpenFocus: () => void;
   onOpenDigest: () => void;
   onOpenSearch: () => void;
   onCloneSandbox: () => void;
@@ -74,6 +84,7 @@ export function HomeTab({
   const doneSet = new Set(snapshot.doneIds);
   const ranked = rankAssignments(snapshot.assignments, doneSet, nowMs);
   const urgent = ranked.filter((r) => r.urgency === 'overdue' || r.urgency === 'due_soon').slice(0, 3);
+  const calmNextStep = ranked.find((r) => r.urgency !== 'done') ?? null;
   const pinnedNotices = snapshot.notices.filter((n) => n.pinned).slice(0, 2);
   const crunch = buildSevenDayCrunch(snapshot.assignments, doneSet, snapshot.events, nowMs);
   const maxCrunchScore = Math.max(3, ...crunch.days.map((d) => d.score));
@@ -253,7 +264,22 @@ export function HomeTab({
       </div>
 
       {/* Real-Life Student Solvers Dock */}
-      <div className="cp-grid-frame grid-cols-2 sm:grid-cols-4">
+      <div className="cp-grid-frame grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+        <button type="button" onClick={onOpenChat} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
+          <MessagesSquare className="h-5 w-5" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
+          <span className="text-xs font-bold">Class Chat</span>
+          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Channels &amp; replies</span>
+        </button>
+        <button type="button" onClick={onOpenAiChat} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
+          <Sparkles className="h-5 w-5" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
+          <span className="text-xs font-bold">AI Chat</span>
+          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Ask anything</span>
+        </button>
+        <button type="button" onClick={onOpenPdfQuiz} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
+          <FileUp className="h-5 w-5" style={{ color: 'var(--cp-success)' }} aria-hidden="true" />
+          <span className="text-xs font-bold">PDF → Quiz</span>
+          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Offline or AI</span>
+        </button>
         <button type="button" onClick={onOpenBag} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
           <Backpack className="h-5 w-5" style={{ color: 'var(--cp-gold)' }} aria-hidden="true" />
           <span className="text-xs font-bold">Pack Bag</span>
@@ -264,17 +290,44 @@ export function HomeTab({
           <span className="text-xs font-bold">I Was Absent</span>
           <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>1-tap catch-up</span>
         </button>
-        <button type="button" onClick={onOpenQuiz} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
-          <Headphones className="h-5 w-5" style={{ color: 'var(--cp-success)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">Bus Audio</span>
-          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Hands-free Q&amp;A</span>
-        </button>
-        <button type="button" onClick={onOpenSearch} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
-          <Search className="h-5 w-5" style={{ color: 'var(--cp-info)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">Search (⌘K)</span>
-          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Find anything</span>
+        <button type="button" onClick={onOpenFocus} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
+          <Wind className="h-5 w-5" style={{ color: 'var(--cp-info)' }} aria-hidden="true" />
+          <span className="text-xs font-bold">Calm Reset</span>
+          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Breath &amp; timer</span>
         </button>
       </div>
+
+      {/* Gentle "One Calm Next Step" Anti-Overwhelm Card */}
+      <section className="cp-card flex flex-wrap items-center justify-between gap-3 p-4" style={{ background: 'var(--cp-grad-soft)' }}>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--cp-copper-strong)' }}>
+            One Calm Next Step
+          </p>
+          {calmNextStep ? (
+            <>
+              <p className="truncate text-sm font-bold">{calmNextStep.assignment.title}</p>
+              <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+                Ignore the big list for 10 minutes — start just with <strong>{calmNextStep.assignment.subject}</strong> ({calmNextStep.label}).
+              </p>
+            </>
+          ) : (
+            <p className="text-xs font-medium" style={{ color: 'var(--cp-muted)' }}>
+              All caught up! Take a gentle break, try a quick PDF quiz, or breathe easy today.
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <button type="button" onClick={onOpenFocus} className="cp-btn cp-btn-primary min-h-[36px] px-3 text-xs">
+            <Wind className="h-3.5 w-3.5" aria-hidden="true" /> Just 10m Focus
+          </button>
+          <button type="button" onClick={onOpenQuiz} className="cp-btn cp-btn-secondary min-h-[36px] px-3 text-xs">
+            Quizzes
+          </button>
+          <button type="button" onClick={onOpenSearch} className="cp-btn cp-btn-secondary min-h-[36px] px-3 text-xs" aria-label="Quick search">
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
 
       {/* 7-Day Crunch Meter (Panic Preventer) */}
       <section className="cp-card space-y-3 p-4">

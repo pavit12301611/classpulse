@@ -29,7 +29,7 @@ const ALLOWED_BYOK_PROVIDERS = {
   },
 };
 
-const VALID_TASKS = new Set(['doubt', 'parse_timetable', 'parse_datesheet', 'parse_syllabus', 'parse_notices']);
+const VALID_TASKS = new Set(['chat', 'doubt', 'parse_timetable', 'parse_datesheet', 'parse_syllabus', 'parse_notices', 'generate_questionnaire']);
 const IMAGE_DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_IMAGE_DATA_URL_LEN = 3_200_000; // ~2.4 MB decoded image, safely inside Vercel 4.5 MB body cap
 const PLATFORM_DAILY_LIMIT = 20;
@@ -216,6 +216,39 @@ function buildSystemPrompt(task, className, todayIst, classContext, hasImage) {
       '2. due_on is YYYY-MM-DD ONLY if clearly readable, otherwise null.',
       '3. NEVER invent rules, fees, timings, or dates. List unreadable text in "warnings".',
       '4. Follow the user prompt carefully.',
+    ].join('\n');
+  }
+
+  if (task === 'chat') {
+    return [
+      'You are ClassBrain, a warm, calm, encouraging AI study buddy and everyday helper inside ClassPulse.',
+      `Class: "${className}". Today (IST): ${todayIst}.`,
+      'Help students with ANY regular question: homework concepts, science/maths/coding, writing, exam prep, planning, general curiosity, or feeling overwhelmed by school.',
+      'TONE & STRESS-RELIEF RULES:',
+      '1. Be kind, clear, and zero-judgment. Break tricky ideas into short, digestible steps with simple examples or analogies.',
+      '2. If a student sounds stressed, tired, or anxious about exams, reassure them warmly first and suggest one tiny, doable next step.',
+      '3. Use clean formatting (short paragraphs, bullet points, or numbered steps when helpful). Avoid robotic fluff.',
+      '4. If they ask specifically about their class schedule, homework due dates, or teacher notices that are NOT in the class context below, be honest and say you cannot see that detail in their class data (never invent class dates or rules).',
+      '5. For general knowledge, concepts, and regular questions, answer directly and accurately.',
+      classContext ? `--- OPTIONAL CLASS CONTEXT ---\n${String(classContext).slice(0, 4000)}\n--- END CLASS CONTEXT ---` : '',
+    ].filter(Boolean).join('\n');
+  }
+
+  if (task === 'generate_questionnaire') {
+    return [
+      'You are ClassBrain, an expert teacher creating a balanced, accurate student questionnaire strictly from the provided study text.',
+      `Class: "${className}". Today (IST): ${todayIst}.`,
+      'Return STRICT JSON ONLY (no markdown fences, no commentary outside JSON):',
+      '{"title":"Short Topic Title","summary":"1-2 sentence encouraging overview of what this questionnaire covers","warnings":[],"questions":[{"id":"q1","type":"mcq","difficulty":"medium","prompt":"Question text","options":["A","B","C","D"],"correct_idx":0,"answer":"Exact correct option text","hint":"Short gentle hint without giving away the answer","explanation":"Why this is right, grounded in the text","source_quote":"Short exact quote from the text"}]}',
+      'STRICT RULES:',
+      '1. Allowed "type" values: "mcq", "blank", "true_false", "short". Follow the requested question types and count carefully.',
+      '2. For "mcq": provide exactly 4 distinct plausible options; correct_idx is 0..3 matching "answer". Never make obviously silly distractors.',
+      '3. For "blank": write a clear sentence with "________" where the key term/number goes; options is []; correct_idx is null; "answer" is the exact missing term/phrase.',
+      '4. For "true_false": options is ["True","False"]; correct_idx is 0 (True) or 1 (False); "answer" is "True" or "False". Include a mix of true and subtly altered false statements.',
+      '5. For "short": options is []; correct_idx is null; "answer" is a crisp 1-3 sentence model answer / key points rubric.',
+      '6. Allowed "difficulty": "easy", "medium", "hard".',
+      '7. ZERO HALLUCINATION: Base EVERY question strictly on facts inside the provided text. Do NOT invent outside dates, names, or formulas. Copy a brief supporting "source_quote" for each question.',
+      '8. If the text is too short to make all requested questions, produce as many strong questions as supported and add a brief note to "warnings".',
     ].join('\n');
   }
 
@@ -447,12 +480,23 @@ export default async function handler(req, res) {
     }
   }
 
-  // 2. Validate task, prompt, and optional transient image (never logged or saved!)
+  // 2. Validate task, prompt, optional multi-turn history, and optional transient image (never logged or saved!)
   const task = typeof body.task === 'string' && VALID_TASKS.has(body.task) ? body.task : 'doubt';
-  const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 4000) : '';
+  const maxPromptLen = task === 'generate_questionnaire' ? 16000 : 4000;
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, maxPromptLen) : '';
   const className = typeof body.className === 'string' ? body.className.trim().slice(0, 80) : 'Class';
   const classContext = typeof body.classContext === 'string' ? body.classContext.slice(0, 6000) : '';
   const todayIst = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+
+  const sanitizedHistory = [];
+  if (task === 'chat' && Array.isArray(body.history)) {
+    for (const turn of body.history.slice(-16)) {
+      if (!turn || typeof turn !== 'object') continue;
+      const role = turn.role === 'assistant' ? 'assistant' : turn.role === 'user' ? 'user' : null;
+      const content = typeof turn.content === 'string' ? turn.content.trim().slice(0, 2000) : '';
+      if (role && content) sanitizedHistory.push({ role, content });
+    }
+  }
 
   let transientImageUrl = '';
   if (body.imageDataUrl !== undefined && body.imageDataUrl !== null && body.imageDataUrl !== '') {
@@ -612,7 +656,11 @@ export default async function handler(req, res) {
         ? 'Transcribe the syllabus accurately first, then extract ONLY visible subjects and chapters as strict JSON.'
         : task === 'parse_notices'
           ? 'Transcribe the circular/homework text accurately first, then extract actionable items as strict JSON.'
-          : 'Explain or answer the question shown in this image concisely.';
+          : task === 'generate_questionnaire'
+            ? 'Create a balanced, accurate questionnaire strictly from the provided study text as strict JSON.'
+            : task === 'chat'
+              ? 'Read the image carefully and help the student kindly and clearly.'
+              : 'Explain or answer the question shown in this image concisely.';
 
   const userText = hasImage
     ? prompt
@@ -630,14 +678,18 @@ export default async function handler(req, res) {
   const systemPrompt = buildSystemPrompt(task, className, todayIst, classContext, hasImage);
 
   const callUpstream = async (chosenModel) => {
+    const messages = [
+      { role: 'system', content: systemPrompt },
+      ...sanitizedHistory,
+      { role: 'user', content: userContent },
+    ];
+    const temperature = task === 'chat' ? 0.55 : task === 'doubt' || task === 'generate_questionnaire' ? 0.2 : 0.0;
+    const maxTokens = task === 'chat' ? 1400 : task === 'doubt' ? 700 : task === 'generate_questionnaire' ? 3800 : 3200;
     const bodyStr = JSON.stringify({
       model: chosenModel,
-      temperature: task === 'doubt' ? 0.2 : 0.0,
-      max_tokens: task === 'doubt' ? 700 : 3200,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userContent },
-      ],
+      temperature,
+      max_tokens: maxTokens,
+      messages,
     });
     return fetch(apiUrl, {
       method: 'POST',
@@ -646,7 +698,7 @@ export default async function handler(req, res) {
         'Content-Type': 'application/json',
       },
       body: bodyStr,
-      signal: AbortSignal.timeout(hasImage ? 45000 : 25000),
+      signal: AbortSignal.timeout(hasImage || task === 'generate_questionnaire' ? 45000 : 25000),
     });
   };
 
@@ -694,7 +746,7 @@ export default async function handler(req, res) {
       });
     }
 
-    if (task !== 'doubt') {
+    if (task !== 'doubt' && task !== 'chat') {
       const parsed = tryExtractJson(rawContent);
       return res.status(200).json({
         ok: true,

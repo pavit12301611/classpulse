@@ -64,6 +64,9 @@ const AppWelcomeView = lazy(() =>
   import('./views/AppWelcomeView').then((m) => ({ default: m.AppWelcomeView })),
 );
 const ClassBrainModal = lazy(() => import('./components/class/ClassBrainModal'));
+const PdfQuestionnaireModal = lazy(() =>
+  import('./components/class/PdfQuestionnaireModal').then((m) => ({ default: m.PdfQuestionnaireModal })),
+);
 const AbsentCatchUpModal = lazy(() =>
   import('./components/class/AbsentCatchUpModal').then((m) => ({ default: m.AbsentCatchUpModal })),
 );
@@ -200,10 +203,16 @@ export function App() {
   const [showAccount, setShowAccount] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showAbsent, setShowAbsent] = useState(false);
+  const [showPdfQuiz, setShowPdfQuiz] = useState(false);
   const [showAi, setShowAi] = useState(false);
-  const [aiInitialTask, setAiInitialTask] = useState<'doubt' | 'parse_timetable' | 'parse_datesheet' | 'parse_syllabus' | 'parse_notices'>('doubt');
-  const openAiTask = (nextTask: 'doubt' | 'parse_timetable' | 'parse_datesheet' | 'parse_syllabus' | 'parse_notices') => {
+  const [aiInitialTask, setAiInitialTask] = useState<'chat' | 'doubt' | 'parse_timetable' | 'parse_datesheet' | 'parse_syllabus' | 'parse_notices'>('chat');
+  const [aiInitialPrompt, setAiInitialPrompt] = useState('');
+  const openAiTask = (
+    nextTask: 'chat' | 'doubt' | 'parse_timetable' | 'parse_datesheet' | 'parse_syllabus' | 'parse_notices',
+    prefill = '',
+  ) => {
     setAiInitialTask(nextTask);
+    setAiInitialPrompt(prefill);
     setShowAi(true);
   };
   const [showFeedback, setShowFeedback] = useState(false);
@@ -1038,11 +1047,11 @@ export function App() {
             {snapshot && (
               <button
                 type="button"
-                onClick={() => openAiTask('doubt')}
+                onClick={() => openAiTask('chat')}
                 className="inline-flex h-9 items-center gap-1 rounded-full border px-2.5 text-xs font-bold"
                 style={{ borderColor: 'var(--cp-border-strong)', background: 'var(--cp-grad-soft)', color: 'var(--cp-copper-strong)' }}
-                aria-label="Open ClassBrain AI helper"
-                title="ClassBrain AI (optional)"
+                aria-label="Open ClassBrain AI Chat & helper"
+                title="ClassBrain AI Chat & Scanner"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">AI</span>
@@ -1151,6 +1160,10 @@ export function App() {
                 onOpenQuiz={() => setTab('quiz')}
                 onOpenBag={() => setTab('bag')}
                 onOpenAbsent={() => setShowAbsent(true)}
+                onOpenChat={() => setTab('hub')}
+                onOpenAiChat={() => openAiTask('chat')}
+                onOpenPdfQuiz={() => setShowPdfQuiz(true)}
+                onOpenFocus={() => setTab('focus')}
                 onOpenDigest={() => setTab('digest')}
                 onOpenSearch={() => setShowSearch(true)}
                 onCloneSandbox={handleCloneSandbox}
@@ -1217,6 +1230,7 @@ export function App() {
                   userId={userId}
                   canModerate={canEdit}
                   readOnly={readOnly}
+                  onAskAi={(prefill) => openAiTask('chat', prefill)}
                   onToast={showToast}
                 />
               )}
@@ -1227,6 +1241,7 @@ export function App() {
                   canModerate={canEdit}
                   readOnly={readOnly}
                   onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+                  onOpenPdfQuiz={() => setShowPdfQuiz(true)}
                   onToast={showToast}
                 />
               )}
@@ -1367,14 +1382,26 @@ export function App() {
             className="cp-card cp-card-interactive flex flex-col items-start gap-1.5 p-4 text-left"
           >
             <MessageCircle className="h-5 w-5" style={{ color: 'var(--cp-gold)' }} />
-            <span className="font-bold">Tasks &amp; Doubts</span>
-            <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>Group board + anon doubts</span>
+            <span className="font-bold">Class Chat &amp; Doubts</span>
+            <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>Channels, tasks &amp; anon doubts</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowMoreSheet(false);
+              setShowPdfQuiz(true);
+            }}
+            className="cp-card cp-card-interactive flex flex-col items-start gap-1.5 p-4 text-left"
+          >
+            <FileText className="h-5 w-5" style={{ color: 'var(--cp-success)' }} />
+            <span className="font-bold">PDF → Quiz</span>
+            <span className="text-xs" style={{ color: 'var(--cp-muted)' }}>Offline or AI practice set</span>
           </button>
           {([
             { id: 'quiz', label: 'Quiz & Audio', desc: '3D cards + bus ride audio', icon: FlaskConical },
             { id: 'board', label: 'Board', desc: 'Exams & opportunities', icon: LayoutGrid },
             { id: 'digest', label: 'Digest', desc: 'Tomorrow for WhatsApp', icon: Send },
-            { id: 'focus', label: 'Focus Timer', desc: 'Pomodoro + rain audio', icon: Timer },
+            { id: 'focus', label: 'Calm & Focus', desc: 'Box breathing + timer', icon: Timer },
             { id: 'settings', label: 'Settings', desc: 'Code, QR, access & theme', icon: Settings },
           ] as const).map((item) => {
             const Icon = item.icon;
@@ -1557,6 +1584,20 @@ export function App() {
         </div>
       </ModalSheet>
 
+      {snapshot && showPdfQuiz && (
+        <Suspense fallback={null}>
+          <PdfQuestionnaireModal
+            open={showPdfQuiz}
+            onClose={() => setShowPdfQuiz(false)}
+            snapshot={snapshot}
+            userId={userId}
+            readOnly={readOnly}
+            onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
+            onToast={showToast}
+          />
+        </Suspense>
+      )}
+
       {snapshot && showAi && (
         <Suspense fallback={null}>
           <ClassBrainModal
@@ -1568,6 +1609,7 @@ export function App() {
             canEdit={canEdit}
             readOnly={readOnly}
             initialTask={aiInitialTask}
+            initialPrompt={aiInitialPrompt}
             onRefresh={() => refreshClass(snapshot.classRecord.id, userId)}
             onToast={showToast}
           />

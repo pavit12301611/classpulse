@@ -1,15 +1,30 @@
-import { Check, Pause, Play, RotateCcw, Volume2, VolumeX, Flame, Target } from 'lucide-react';
+import { Check, Pause, Play, RotateCcw, Volume2, VolumeX, Flame, Target, Wind } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { safeGetLocal, safeSetLocal } from '../../lib/storage';
 import { getIstDateString } from '../../lib/time';
 import type { ClassSnapshot } from '../../types';
 
 const PRESETS = [
+  { id: 'gentle10', label: 'Just 10m', minutes: 10 },
   { id: 'focus25', label: 'Focus 25m', minutes: 25 },
   { id: 'deep50', label: 'Deep 50m', minutes: 50 },
   { id: 'sprint15', label: 'Sprint 15m', minutes: 15 },
   { id: 'break5', label: 'Break 5m', minutes: 5 },
 ] as const;
+
+const BREATH_PHASES = [
+  { label: 'Breathe in slowly', secs: 4, scale: 1.18 },
+  { label: 'Hold gently', secs: 4, scale: 1.18 },
+  { label: 'Breathe out softly', secs: 4, scale: 0.88 },
+  { label: 'Rest & release', secs: 4, scale: 0.88 },
+] as const;
+
+const CALM_REMINDERS = [
+  'You do not have to finish everything tonight — just one small step counts.',
+  'Pause your shoulders, unclench your jaw, take one slow breath.',
+  'Ten focused minutes beats two hours of anxious scrolling.',
+  'Progress matters way more than perfection. You are doing enough.',
+];
 
 const STATS_KEY = 'cp.v1.focusStats';
 
@@ -77,8 +92,24 @@ export function FocusTab({
   const [selectedTaskId, setSelectedTaskId] = useState<string>('');
   const [ambientOn, setAmbientOn] = useState(false);
   const [stats, setStats] = useState<FocusStats>(() => loadStats());
+  const [breathOn, setBreathOn] = useState(false);
+  const [breathTick, setBreathTick] = useState(0);
+  const [reminderIdx, setReminderIdx] = useState(0);
 
   const noiseRef = useRef<{ ctx: AudioContext; source: AudioBufferSourceNode } | null>(null);
+
+  // Guided 4-4-4-4 Box Breathing reset timer
+  useEffect(() => {
+    if (!breathOn) {
+      setBreathTick(0);
+      return;
+    }
+    const id = window.setInterval(() => setBreathTick((t) => (t + 1) % 16), 1000);
+    return () => window.clearInterval(id);
+  }, [breathOn]);
+
+  const breathPhase = BREATH_PHASES[Math.floor(breathTick / 4)] ?? BREATH_PHASES[0]!;
+  const breathCount = 4 - (breathTick % 4);
 
   // Stop ambient noise on unmount
   useEffect(() => {
@@ -337,6 +368,57 @@ export function FocusTab({
             <Check className="h-3.5 w-3.5" /> Focusing on: <strong>{activeTask.title}</strong>
           </p>
         )}
+      </section>
+
+      {/* Guided 4-4-4-4 Box Breathing Reset (Exam Stress Relief) */}
+      <section className="cp-card space-y-3 p-4 sm:p-5" style={{ background: 'var(--cp-grad-soft)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="flex items-center gap-1.5 text-sm font-bold">
+              <Wind className="h-4 w-4" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
+              1-Minute Calm Breath Reset
+            </p>
+            <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+              Feeling overwhelmed before exams? Try 4-4-4-4 box breathing to settle your mind.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBreathOn((b) => !b)}
+            className={`cp-btn min-h-[38px] px-3.5 text-xs ${breathOn ? 'cp-btn-gold' : 'cp-btn-primary'}`}
+          >
+            {breathOn ? 'Stop breathing' : 'Start reset'}
+          </button>
+        </div>
+
+        {breathOn && (
+          <div className="flex flex-col items-center gap-2 py-3">
+            <div
+              className="flex h-28 w-28 items-center justify-center rounded-full border-4 transition-transform duration-1000 ease-in-out"
+              style={{
+                borderColor: 'var(--cp-copper)',
+                background: 'var(--cp-surface)',
+                boxShadow: 'var(--cp-shadow-glow)',
+                transform: `scale(${breathPhase.scale})`,
+              }}
+            >
+              <span className="font-mono text-2xl font-extrabold tabular-nums">{breathCount}</span>
+            </div>
+            <p className="text-sm font-bold" style={{ color: 'var(--cp-copper-strong)' }}>{breathPhase.label}</p>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-xs" style={{ background: 'var(--cp-surface)' }}>
+          <span className="italic" style={{ color: 'var(--cp-muted)' }}>&ldquo;{CALM_REMINDERS[reminderIdx]}&rdquo;</span>
+          <button
+            type="button"
+            onClick={() => setReminderIdx((i) => (i + 1) % CALM_REMINDERS.length)}
+            className="shrink-0 font-bold underline"
+            style={{ color: 'var(--cp-copper-strong)' }}
+          >
+            Next
+          </button>
+        </div>
       </section>
     </div>
   );

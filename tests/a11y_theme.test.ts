@@ -301,4 +301,34 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(settings).toContain('m.role !== \'creator\'');
     expect(settings).toContain('<strong>Rotate</strong>');
   });
+
+  it('wires safe Class Chat, multi-turn AI Chat, ephemeral PDF questionnaire studio, and calm breathing reset', () => {
+    const chatSql = readFileSync(resolve('supabase/migrations/20261220140000_class_chat.sql'), 'utf8');
+    expect(chatSql).toContain('grant insert (class_id, channel, reply_to_id, body) on table public.class_messages to authenticated;');
+    expect(chatSql).toContain('backup_reader_select_class_messages');
+    expect(chatSql).toContain('backup_reader_select_class_message_reactions');
+    expect(chatSql).toContain('is_school_safe_text(new.body)');
+
+    const chatPanel = readFileSync(resolve('src/components/class/ClassChatPanel.tsx'), 'utf8');
+    expect(chatPanel).toContain('Quiet mode');
+    expect(chatPanel).toContain('onAskAi');
+
+    const brain = readFileSync(resolve('src/components/class/ClassBrainModal.tsx'), 'utf8');
+    expect(brain).toContain("id: 'chat', label: 'AI Chat'");
+    expect(brain).toContain('history: historyToSend');
+
+    const pdfModal = readFileSync(resolve('src/components/class/PdfQuestionnaireModal.tsx'), 'utf8');
+    expect(pdfModal).toContain('Offline (No API)');
+    expect(pdfModal).toContain('With AI API');
+    expect(pdfModal).toContain('never uploaded or saved');
+    expect(pdfModal).not.toContain('uploadNoteBinary');
+
+    const pdfExtract = readFileSync(resolve('src/lib/pdfExtract.ts'), 'utf8');
+    expect(pdfExtract).toContain("import('pdfjs-dist')");
+    expect(pdfExtract).toContain('data = null;');
+
+    const focus = readFileSync(resolve('src/components/class/FocusTab.tsx'), 'utf8');
+    expect(focus).toContain('1-Minute Calm Breath Reset');
+    expect(focus).toContain('Just 10m');
+  });
 });
