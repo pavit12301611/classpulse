@@ -2,6 +2,10 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
   push:
     branches: [main]
     paths:
@@ -46,9 +50,27 @@ jobs:
             cp public/icon-192.png android/app/src/main/res/mipmap-mdpi/ic_launcher.png
           fi
 
-      - name: Build release APK
+      - name: Configure Android SDK & build release APK
         working-directory: android
-        run: gradle assembleRelease --no-daemon
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
+          fi
+          set +e
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            ERR=$(grep -E "FAILURE:|What went wrong:|> |error:" /tmp/gradle.log | tail -n 20 | tr '\n' ' ')
+            echo "::error title=Gradle Build Failed::$ERR"
+            exit "$rc"
+          fi
 
       - name: Sign & verify ClassPulse.apk
         env:
@@ -98,6 +120,7 @@ jobs:
           retention-days: 30
 
       - name: Publish ClassPulse.apk to latest GitHub Release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
