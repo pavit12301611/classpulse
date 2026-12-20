@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error ESM serverless JS handlers without .d.ts
-import aiHandler from '../api/ai.js';
+import aiHandler, { decryptApiKey, encryptApiKey } from '../api/ai.js';
 // @ts-expect-error ESM serverless JS handlers without .d.ts
 import healthzHandler from '../api/healthz.js';
 
@@ -415,5 +415,123 @@ describe('/api/ai serverless handler', () => {
     expect(resNot.statusCode).toBe(200);
     expect(resNot.body.model).toBe('gpt-6-luna');
     expect((resNot.body.parsed as { items: Array<{ target: string }> }).items[0]?.target).toBe('assignment');
+  });
+
+  it('encrypts & decrypts class API keys with AES-256-GCM and fails closed without CLASS_AI_ENC_KEY', () => {
+    delete process.env.CLASS_AI_ENC_KEY;
+    expect(() => encryptApiKey('gsk_secret_1234567890')).toThrow();
+
+    process.env.CLASS_AI_ENC_KEY = Buffer.alloc(32, 7).toString('base64');
+    const ct = encryptApiKey('gsk_secret_1234567890');
+    expect(ct.startsWith('v1:')).toBe(true);
+    expect(ct).not.toContain('gsk_secret_1234567890');
+    expect(decryptApiKey(ct)).toBe('gsk_secret_1234567890');
+  });
+
+  it('saves encrypted class key (1000/day default) and lets non-Google members use it without leaking key', async () => {
+    process.env.CLASS_AI_ENC_KEY = Buffer.alloc(32, 9).toString('base64');
+    const classId = '11111111-1111-4111-8111-111111111111';
+    const rawKey = 'gsk_class_host_secret_key_999999';
+    let savedCiphertext = '';
+
+    const fetchMock = vi.fn()
+      // 1) save_class_key: verify auth -> list models -> set_class_ai_key RPC
+      .mockResolvedValueOnce({ ok: true, json: async () => googleUser })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: [{ id: 'qwen/qwen3.8-27b' }, { id: 'openai/gpt-oss-120b' }] }) })
+      .mockImplementationOnce(async (_url: string, opts: { body: string }) => {
+        const rpcBody = JSON.parse(opts.body) as { p_api_key_ciphertext: string; p_daily_limit: number };
+        savedCiphertext = rpcBody.p_api_key_ciphertext;
+        expect(savedCiphertext.startsWith('v1:')).toBe(true);
+        expect(savedCiphertext).not.toContain(rawKey);
+        expect(rpcBody.p_daily_limit).toBe(1000);
+        return {
+          ok: true,
+          json: async () => ({ has_key: true, provider: 'groq', daily_limit: 1000, used: 0, limit: 1000, remaining: 1000, is_creator: true }),
+        };
+      })
+      // 2) non-Google class member calls mode: 'class'
+      .mockResolvedValueOnce({ ok: true, json: async () => emailUser })
+      .mockImplementationOnce(async () => ({
+        ok: true,
+        json: async () => ({
+          allowed: true,
+          provider: 'groq',
+          model: null,
+          api_key_ciphertext: savedCiphertext,
+          used: 1,
+          limit: 1000,
+          remaining: 999,
+          usage_date: '2026-12-20',
+        }),
+      }))
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content: '<think>checking row 1</think>{"transcription":"Mon P1: Math","warnings":[],"periods":[{"weekday":1,"start_time":"08:00","end_time":"08:45","subject":"Math"}],"notes":"ok"}',
+              },
+            },
+          ],
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const saveRes = createMockRes();
+    await aiHandler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer host_tok' },
+        body: { action: 'save_class_key', classId, provider: 'groq', apiKey: rawKey },
+      },
+      saveRes,
+    );
+    expect(saveRes.statusCode).toBe(200);
+    expect(JSON.stringify(saveRes.body)).not.toContain(rawKey);
+    expect((saveRes.body.models as string[])).toContain('qwen/qwen3.8-27b');
+
+    const askRes = createMockRes();
+    await aiHandler(
+      {
+        method: 'POST',
+        headers: { authorization: 'Bearer member_tok' },
+        body: { action: 'ask', mode: 'class', classId, task: 'parse_timetable', prompt: 'Mon P1 8-8:45 Math' },
+      },
+      askRes,
+    );
+    expect(askRes.statusCode).toBe(200);
+    expect((askRes.body.classQuota as { limit: number; remaining: number }).limit).toBe(1000);
+    expect((askRes.body.classQuota as { limit: number; remaining: number }).remaining).toBe(999);
+    expect((askRes.body.parsed as { periods: Array<{ subject: string }> }).periods[0]?.subject).toBe('Math');
+    expect(JSON.stringify(askRes.body)).not.toContain(rawKey);
+    expect(JSON.stringify(askRes.body)).not.toContain(savedCiphertext);
+  });
+
+  it('allows any model on free API and auto-falls back if default model is unavailable', async () => {
+    process.env.GROQ_API_KEY = 'gsk_test_key_1234567890';
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => googleUser })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ allowed: true, used: 1, limit: 20, remaining: 19 }) })
+      // First call with default model fails 404 model_not_found
+      .mockResolvedValueOnce({ ok: false, status: 404, text: async () => 'model does not exist' })
+      // Fallback queries live /models
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: [{ id: 'custom/live-vision-99' }] }) })
+      // Retries with live model
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ message: { content: 'All good!' } }] }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = createMockRes();
+    await aiHandler(
+      { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { task: 'doubt', mode: 'platform', prompt: 'Explain gravity' } },
+      res,
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.body.model).toBe('custom/live-vision-99');
+    expect(res.body.reply).toBe('All good!');
+
+    // Verify anti-hallucination prompt wording
+    const sysMsg = JSON.parse(fetchMock.mock.calls[4]![1].body as string).messages[0].content;
+    expect(sysMsg).toContain('I do not know');
   });
 });

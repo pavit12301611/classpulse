@@ -265,8 +265,16 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(brain).toContain('parse_syllabus');
     expect(brain).toContain('parse_notices');
     expect(brain).toContain('applyTimetablePeriodsBatch');
+    expect(brain).toContain('save_class_key');
+    expect(brain).toContain('get_class_ai_status');
+    expect(brain).toContain('Prompt — Tell AI exactly what to read &amp; add');
+    expect(brain).toContain('What AI literally read');
     expect(brain).not.toContain('uploadNoteBinary');
     expect(brain).not.toContain('.storage.');
+
+    const migration = readFileSync(resolve('supabase/migrations/20261220130000_class_shared_ai_keys.sql'), 'utf8');
+    expect(migration).toContain('revoke all on table public.class_ai_keys from public, anon, authenticated;');
+    expect(migration).toContain('default 1000');
 
     const timetable = readFileSync(resolve('src/components/class/TimetableTab.tsx'), 'utf8');
     const radar = readFileSync(resolve('src/components/class/RadarTab.tsx'), 'utf8');

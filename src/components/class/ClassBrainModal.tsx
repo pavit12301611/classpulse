@@ -1,13 +1,17 @@
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   CalendarPlus,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   FileText,
   ImagePlus,
   KeyRound,
   Loader2,
   MessageSquareText,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Table2,
@@ -30,7 +34,7 @@ import type { ClassSnapshot } from '../../types';
 import { ModalSheet } from '../Sheets';
 
 export type AiTask = 'doubt' | 'parse_timetable' | 'parse_datesheet' | 'parse_syllabus' | 'parse_notices';
-type AiMode = 'platform' | 'byok';
+type AiMode = 'class' | 'platform' | 'byok';
 type ByokProvider = 'groq' | 'openai' | 'gemini';
 type DatesheetTarget = 'both' | 'board' | 'radar';
 
@@ -40,6 +44,18 @@ interface QuotaStatus {
   used: number;
   limit: number;
   remaining: number;
+}
+
+interface ClassAiStatus {
+  has_key: boolean;
+  provider?: ByokProvider;
+  model?: string | null;
+  daily_limit?: number;
+  used: number;
+  limit: number;
+  remaining: number;
+  usage_date?: string;
+  is_creator: boolean;
 }
 
 interface ParsedPeriod {
@@ -79,10 +95,10 @@ const BYOK_SESSION_KEY = 'cp.session.byokKey';
 const BYOK_PROVIDER_KEY = 'cp.session.byokProvider';
 const BYOK_MODEL_KEY = 'cp.session.byokModel';
 
-const PROVIDER_DEFAULTS: Record<ByokProvider, { label: string; text: string; vision: string }> = {
-  groq: { label: 'Groq', text: 'openai/gpt-oss-120b', vision: 'qwen/qwen3.8-27b' },
-  openai: { label: 'OpenAI', text: 'gpt-6-luna', vision: 'gpt-6-luna' },
-  gemini: { label: 'Gemini', text: 'gemini-3.6-flash', vision: 'gemini-3.6-flash' },
+const PROVIDER_LABELS: Record<ByokProvider, string> = {
+  groq: 'Groq',
+  openai: 'OpenAI',
+  gemini: 'Gemini',
 };
 
 function buildClassContext(snapshot: ClassSnapshot, todayIst: string): string {
@@ -132,12 +148,12 @@ function formatSyllabusNote(groups: ParsedSyllabusGroup[], note?: string | null)
   return parts.join('\n').trim().slice(0, 19500);
 }
 
-const TASK_PLACEHOLDERS: Record<AiTask, string> = {
-  doubt: 'Ask a subject doubt or upload a question photo (e.g. "Explain Ohm’s Law simply")...',
-  parse_timetable: 'Optional context (e.g. "Only Class 10-A row, ignore recess after period 4, Mon–Sat")...',
-  parse_datesheet: 'Optional context (e.g. "Only Science stream Unit Test 2, year is 2027")...',
-  parse_syllabus: 'Optional context (e.g. "Term 2 only, include marks weightage if visible")...',
-  parse_notices: 'Optional context (e.g. "Turn homework lines into Radar tasks, holiday into Notice")...',
+const PROMPT_PLACEHOLDERS: Record<AiTask, string> = {
+  doubt: 'Write your question clearly (e.g. "Solve question 3 from this photo step-by-step" or "When is Physics lab?")...',
+  parse_timetable: 'Explain exactly what to read & add (e.g. "Read ONLY Class 10-A row Mon–Sat, skip lunch after period 4, timings start 8:00 AM with 40-min periods, rename S.St to Social Science")...',
+  parse_datesheet: 'Explain which exams to add (e.g. "Add ONLY Science stream Unit Test 2 dates, year is 2027, include timings in notes")...',
+  parse_syllabus: 'Explain what to extract (e.g. "Term 2 syllabus only, keep exact chapter numbers and marks weightage")...',
+  parse_notices: 'Explain what to add (e.g. "Turn homework lines into Radar tasks, holiday notice as pinned notice")...',
 };
 
 export default function ClassBrainModal({
@@ -167,7 +183,13 @@ export default function ClassBrainModal({
   const [mode, setMode] = useState<AiMode>('platform');
   const [showKeyBox, setShowKeyBox] = useState(false);
 
-  // BYOK kept strictly in sessionStorage (never DB, never shared across devices)
+  // Persistent class-wide shared key metadata (NEVER holds raw API key!)
+  const [classAiStatus, setClassAiStatus] = useState<ClassAiStatus | null>(null);
+  const [loadingStatus, setLoadingStatus] = useState(false);
+  const [savingClassKey, setSavingClassKey] = useState(false);
+  const [dailyLimitInput, setDailyLimitInput] = useState('1000');
+
+  // Personal tab-only BYOK (optional fallback)
   const [byokProvider, setByokProvider] = useState<ByokProvider>(() => {
     try {
       const saved = sessionStorage.getItem(BYOK_PROVIDER_KEY);
@@ -183,23 +205,25 @@ export default function ClassBrainModal({
       return '';
     }
   });
-  const [byokModel, setByokModel] = useState(() => {
+  const [selectedModel, setSelectedModel] = useState(() => {
     try {
       return sessionStorage.getItem(BYOK_MODEL_KEY) ?? '';
     } catch {
       return '';
     }
   });
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
   const [byokVerified, setByokVerified] = useState(false);
   const [verifyingKey, setVerifyingKey] = useState(false);
 
   const [quota, setQuota] = useState<QuotaStatus | null>(null);
-  const [loadingQuota, setLoadingQuota] = useState(false);
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState(false);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reply, setReply] = useState<string | null>(null);
+  const [usedModelLabel, setUsedModelLabel] = useState<string | null>(null);
 
   // Transient in-memory image ONLY — NEVER stored in DB, Storage, localStorage, or sessionStorage
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -207,6 +231,11 @@ export default function ClassBrainModal({
   const [imageMeta, setImageMeta] = useState<{ name: string; approxBytes: number; width: number; height: number } | null>(null);
   const [preparingImg, setPreparingImg] = useState(false);
   const [imageClearedNotice, setImageClearedNotice] = useState(false);
+
+  // Anti-hallucination transcription & warnings
+  const [transcription, setTranscription] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [showTranscription, setShowTranscription] = useState(false);
 
   // Parsed previews
   const [parsedPeriods, setParsedPeriods] = useState<ParsedPeriod[]>([]);
@@ -221,6 +250,7 @@ export default function ClassBrainModal({
   const todayIst = getIstDateString(getTrustedNowMs(clock));
   const classContext = useMemo(() => buildClassContext(snapshot, todayIst), [snapshot, todayIst]);
   const isShowcase = Boolean(snapshot.classRecord.is_showcase);
+  const isCreator = Boolean(classAiStatus?.is_creator || snapshot.classRecord.my_role === 'creator');
 
   const clearTransientImage = useCallback(() => {
     setImageDataUrl(null);
@@ -231,6 +261,10 @@ export default function ClassBrainModal({
   const clearPreviews = useCallback(() => {
     setError(null);
     setReply(null);
+    setUsedModelLabel(null);
+    setTranscription(null);
+    setWarnings([]);
+    setShowTranscription(false);
     setParsedPeriods([]);
     setParsedExams([]);
     setParsedSyllabus([]);
@@ -239,35 +273,53 @@ export default function ClassBrainModal({
     setParseNote(null);
   }, []);
 
-  const fetchQuota = useCallback(async () => {
+  const fetchStatuses = useCallback(async () => {
     const sb = getSupabase();
     if (!sb || !userId) {
       setQuota({ authenticated: false, is_google: false, used: 0, limit: 20, remaining: 0 });
+      setClassAiStatus({ has_key: false, is_creator: false, used: 0, limit: 1000, remaining: 0 });
       return;
     }
-    setLoadingQuota(true);
+    setLoadingStatus(true);
     try {
-      const { data } = await sb.rpc('get_ai_quota_status');
-      if (data && typeof data === 'object') {
-        setQuota(data as QuotaStatus);
+      const [freeRes, classRes] = await Promise.all([
+        sb.rpc('get_ai_quota_status'),
+        isShowcase
+          ? Promise.resolve({ data: { has_key: false, is_creator: false, used: 0, limit: 1000, remaining: 0 } })
+          : sb.rpc('get_class_ai_status', { p_class_id: snapshot.classRecord.id }),
+      ]);
+      if (freeRes.data && typeof freeRes.data === 'object') {
+        setQuota(freeRes.data as QuotaStatus);
+      }
+      if (classRes.data && typeof classRes.data === 'object') {
+        const cs = classRes.data as ClassAiStatus;
+        setClassAiStatus(cs);
+        if (cs.has_key) {
+          setMode('class');
+          if (cs.provider) setByokProvider(cs.provider);
+          if (cs.daily_limit) setDailyLimitInput(String(cs.daily_limit));
+        } else if (byokVerified) {
+          setMode('byok');
+        } else {
+          setMode('platform');
+        }
       }
     } finally {
-      setLoadingQuota(false);
+      setLoadingStatus(false);
     }
-  }, [userId]);
+  }, [userId, isShowcase, snapshot.classRecord.id, byokVerified]);
 
   useEffect(() => {
     if (open) {
       setTask(initialTask);
       setError(null);
       setImageClearedNotice(false);
-      void fetchQuota();
+      void fetchStatuses();
     } else {
-      // Forget any staged photo immediately when closing modal
       clearTransientImage();
       setImageClearedNotice(false);
     }
-  }, [open, initialTask, fetchQuota, clearTransientImage]);
+  }, [open, initialTask, fetchStatuses, clearTransientImage]);
 
   const getAccessToken = async (): Promise<string | null> => {
     const sb = getSupabase();
@@ -280,6 +332,43 @@ export default function ClassBrainModal({
     setError(null);
     const res = await signInWithOAuthProvider('google');
     if ('error' in res) setError(res.error);
+  };
+
+  const handleLoadModels = async () => {
+    setError(null);
+    const token = await getAccessToken();
+    if (!token) {
+      setError('Please sign in first to load available models.');
+      return;
+    }
+    setLoadingModels(true);
+    try {
+      const useByok = byokKey.trim().length >= 16;
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'list_models',
+          mode: useByok ? 'byok' : 'platform',
+          provider: useByok ? byokProvider : 'groq',
+          apiKey: useByok ? byokKey.trim() : undefined,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string; models?: string[] };
+      if (!res.ok || !json.ok) {
+        setError(json.error ?? 'Could not load model list.');
+        return;
+      }
+      setAvailableModels(Array.isArray(json.models) ? json.models : []);
+      onToast(`Loaded ${json.models?.length ?? 0} live models!`);
+    } catch {
+      setError('Network error loading model list.');
+    } finally {
+      setLoadingModels(false);
+    }
   };
 
   const handlePickImage = async (file: File | null) => {
@@ -309,7 +398,97 @@ export default function ClassBrainModal({
     }
   };
 
-  const handleVerifyKey = async () => {
+  const handleSaveClassKey = async () => {
+    setError(null);
+    if (isShowcase || readOnly) {
+      setError('Create your own class to save a shared class API key.');
+      return;
+    }
+    if (byokKey.trim().length < 16) {
+      setError('Paste a valid API key first.');
+      return;
+    }
+    const token = await getAccessToken();
+    if (!token) {
+      setError('Sign in first to save a shared class API key.');
+      return;
+    }
+    setSavingClassKey(true);
+    try {
+      const limitNum = Math.min(10000, Math.max(1, Math.round(Number(dailyLimitInput) || 1000)));
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'save_class_key',
+          classId: snapshot.classRecord.id,
+          provider: byokProvider,
+          apiKey: byokKey.trim(),
+          model: selectedModel.trim() || undefined,
+          dailyLimit: limitNum,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string; classStatus?: ClassAiStatus; models?: string[] };
+      if (!res.ok || !json.ok) {
+        setError(json.error ?? 'Could not save shared API key.');
+        return;
+      }
+      if (Array.isArray(json.models)) setAvailableModels(json.models);
+      if (json.classStatus) setClassAiStatus(json.classStatus);
+      setMode('class');
+      // Wipe raw key from browser input & sessionStorage now that it lives encrypted on server
+      setByokKey('');
+      setByokVerified(false);
+      try {
+        sessionStorage.removeItem(BYOK_SESSION_KEY);
+      } catch {
+        // ignore
+      }
+      setShowKeyBox(false);
+      onToast(`Shared ${PROVIDER_LABELS[byokProvider]} key saved for ALL class members (${limitNum}/day)!`);
+    } catch {
+      setError('Network error saving shared API key.');
+    } finally {
+      setSavingClassKey(false);
+    }
+  };
+
+  const handleRemoveClassKey = async () => {
+    setError(null);
+    const token = await getAccessToken();
+    if (!token) return;
+    setSavingClassKey(true);
+    try {
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'remove_class_key',
+          classId: snapshot.classRecord.id,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string; classStatus?: ClassAiStatus };
+      if (!res.ok || !json.ok) {
+        setError(json.error ?? 'Could not remove shared key.');
+        return;
+      }
+      setClassAiStatus(json.classStatus ?? { has_key: false, is_creator: isCreator, used: 0, limit: 1000, remaining: 0 });
+      setMode('platform');
+      onToast('Shared class API key removed.');
+    } catch {
+      setError('Network error removing shared key.');
+    } finally {
+      setSavingClassKey(false);
+    }
+  };
+
+  const handleVerifyPersonalKey = async () => {
     setError(null);
     setByokVerified(false);
     if (byokKey.trim().length < 16) {
@@ -318,7 +497,7 @@ export default function ClassBrainModal({
     }
     const token = await getAccessToken();
     if (!token) {
-      setError('Sign in with Google first to verify and use a host API key.');
+      setError('Sign in first to verify a personal API key.');
       return;
     }
     setVerifyingKey(true);
@@ -335,22 +514,22 @@ export default function ClassBrainModal({
           apiKey: byokKey.trim(),
         }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string; label?: string };
+      const json = (await res.json()) as { ok?: boolean; error?: string; label?: string; models?: string[] };
       if (!res.ok || !json.ok) {
         setError(json.error ?? 'Key verification failed.');
         return;
       }
+      if (Array.isArray(json.models)) setAvailableModels(json.models);
       setByokVerified(true);
       setMode('byok');
       try {
         sessionStorage.setItem(BYOK_SESSION_KEY, byokKey.trim());
         sessionStorage.setItem(BYOK_PROVIDER_KEY, byokProvider);
-        if (byokModel.trim()) sessionStorage.setItem(BYOK_MODEL_KEY, byokModel.trim());
-        else sessionStorage.removeItem(BYOK_MODEL_KEY);
+        if (selectedModel.trim()) sessionStorage.setItem(BYOK_MODEL_KEY, selectedModel.trim());
       } catch {
-        // ignore storage errors
+        // ignore
       }
-      onToast(`${json.label ?? byokProvider} API key verified for this session!`);
+      onToast(`${json.label ?? byokProvider} key verified for this tab!`);
     } catch {
       setError('Could not reach key verification service.');
     } finally {
@@ -358,11 +537,10 @@ export default function ClassBrainModal({
     }
   };
 
-  const handleClearKey = () => {
+  const handleClearPersonalKey = () => {
     setByokKey('');
-    setByokModel('');
     setByokVerified(false);
-    setMode('platform');
+    setMode(classAiStatus?.has_key ? 'class' : 'platform');
     try {
       sessionStorage.removeItem(BYOK_SESSION_KEY);
       sessionStorage.removeItem(BYOK_PROVIDER_KEY);
@@ -370,7 +548,7 @@ export default function ClassBrainModal({
     } catch {
       // ignore
     }
-    onToast('Host API key cleared from this tab.');
+    onToast('Personal key cleared from this tab.');
   };
 
   const handleAsk = async (e: React.FormEvent) => {
@@ -380,12 +558,12 @@ export default function ClassBrainModal({
 
     const sendingImage = Boolean(imageDataUrl);
     if (!sendingImage && prompt.trim().length < 2) {
-      setError('Upload a photo or type your question/context first.');
+      setError('Upload a photo or write your prompt first.');
       return;
     }
     const token = await getAccessToken();
     if (!token) {
-      setError('Please sign in with Google to use ClassBrain AI.');
+      setError('Please sign in first to use ClassBrain AI.');
       return;
     }
 
@@ -402,8 +580,9 @@ export default function ClassBrainModal({
           action: 'ask',
           task,
           mode,
+          classId: snapshot.classRecord.id,
           provider: byokProvider,
-          model: mode === 'byok' && byokModel.trim() ? byokModel.trim() : undefined,
+          model: selectedModel.trim() || undefined,
           apiKey: mode === 'byok' ? byokKey.trim() : undefined,
           prompt: prompt.trim(),
           imageDataUrl: snapshotImage || undefined,
@@ -415,10 +594,13 @@ export default function ClassBrainModal({
         ok?: boolean;
         error?: string;
         reply?: string;
-        imageDiscarded?: boolean;
+        model?: string;
         quota?: QuotaStatus;
+        classQuota?: { used: number; limit: number; remaining: number; usage_date?: string; provider?: ByokProvider; model?: string | null };
         parsed?: {
           title?: string;
+          transcription?: string;
+          warnings?: string[];
           periods?: ParsedPeriod[];
           exams?: ParsedExam[];
           items?: Array<ParsedSyllabusGroup | ParsedNoticeItem>;
@@ -431,22 +613,39 @@ export default function ClassBrainModal({
           ...json.quota,
         }));
       }
+      if (json.classQuota) {
+        setClassAiStatus((prev) => ({
+          ...(prev ?? { has_key: true, is_creator: isCreator, used: 0, limit: 1000, remaining: 1000 }),
+          has_key: true,
+          used: json.classQuota!.used,
+          limit: json.classQuota!.limit,
+          remaining: json.classQuota!.remaining,
+          provider: json.classQuota!.provider ?? prev?.provider,
+        }));
+      }
 
       if (!res.ok || !json.ok) {
         setError(json.error ?? 'AI could not answer right now.');
         return;
       }
 
-      // Immediately forget the photo from browser memory after successful one-time scan
+      if (json.model) setUsedModelLabel(json.model);
+
+      // Immediately forget photo from RAM after one-time scan completes
       if (sendingImage) {
         clearTransientImage();
         setImageClearedNotice(true);
       }
 
+      if (json.parsed?.transcription) setTranscription(String(json.parsed.transcription));
+      if (Array.isArray(json.parsed?.warnings)) {
+        setWarnings(json.parsed!.warnings!.map((w) => String(w).trim()).filter(Boolean));
+      }
+
       if (task === 'parse_timetable') {
         const list = Array.isArray(json.parsed?.periods) ? json.parsed!.periods! : [];
         setParsedPeriods(list);
-        setParseNote(json.parsed?.notes ?? (list.length === 0 ? 'I could not find clear timetable periods.' : null));
+        setParseNote(json.parsed?.notes ?? (list.length === 0 ? 'I could not read clear timetable periods. Try cropping closer or adding timings in the prompt.' : null));
       } else if (task === 'parse_datesheet') {
         const list = Array.isArray(json.parsed?.exams) ? json.parsed!.exams! : [];
         setParsedExams(list);
@@ -472,6 +671,10 @@ export default function ClassBrainModal({
     } finally {
       setBusy(false);
     }
+  };
+
+  const updatePeriod = (idx: number, patch: Partial<ParsedPeriod>) => {
+    setParsedPeriods((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
   };
 
   const applyTimetable = async () => {
@@ -637,7 +840,9 @@ export default function ClassBrainModal({
     }
   };
 
-  const needsGoogle = !loadingQuota && (!quota?.authenticated || !quota?.is_google);
+  // Using the class's shared key works for ANY member (no Google gate needed!).
+  // Only Platform Free Groq requires Google Sign-In.
+  const needsGoogle = !loadingStatus && mode === 'platform' && !classAiStatus?.has_key && (!quota?.authenticated || !quota?.is_google);
 
   const taskTabs: Array<{ id: AiTask; label: string; icon: typeof Sparkles }> = [
     { id: 'doubt', label: 'Ask Doubt', icon: MessageSquareText },
@@ -648,20 +853,22 @@ export default function ClassBrainModal({
   ];
 
   return (
-    <ModalSheet open={open} title="ClassBrain AI Helper" onClose={onClose} maxWidthClass="max-w-xl">
+    <ModalSheet open={open} title="ClassBrain AI Helper" onClose={onClose} maxWidthClass="max-w-2xl">
       <div className="space-y-4">
-        {/* Status bar */}
+        {/* Status bar: shows shared class key (1000/day) OR free Groq OR personal tab key */}
         <div
           className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs"
           style={{ background: 'var(--cp-surface-alt)', borderColor: 'var(--cp-border)' }}
         >
           <span className="inline-flex items-center gap-1.5 font-semibold">
             <Sparkles className="h-3.5 w-3.5" style={{ color: 'var(--cp-copper-strong)' }} />
-            {mode === 'byok' && byokVerified
-              ? `Host Key (${PROVIDER_DEFAULTS[byokProvider].label})`
-              : quota?.is_google
-                ? `Free Groq · ${quota.remaining} / ${quota.limit} left today`
-                : 'Free Groq (20/day) · Google login required'}
+            {mode === 'class' && classAiStatus?.has_key
+              ? `Class Key (${PROVIDER_LABELS[classAiStatus.provider ?? 'groq']}) · ${classAiStatus.remaining} / ${classAiStatus.limit} left today`
+              : mode === 'byok' && byokVerified
+                ? `Personal Tab Key (${PROVIDER_LABELS[byokProvider]})`
+                : quota?.is_google
+                  ? `Free Groq · ${quota.remaining} / ${quota.limit} left today`
+                  : 'Free Groq (20/day) · Google login required'}
           </span>
           <button
             type="button"
@@ -669,20 +876,21 @@ export default function ClassBrainModal({
             className="inline-flex items-center gap-1 font-bold underline-offset-2 hover:underline"
             style={{ color: 'var(--cp-copper-strong)' }}
           >
-            <KeyRound className="h-3.5 w-3.5" /> {showKeyBox ? 'Hide Key' : 'Host API Key'}
+            <KeyRound className="h-3.5 w-3.5" />
+            {showKeyBox ? 'Hide API Setup' : classAiStatus?.has_key ? 'Class API Key' : 'Set Class API Key'}
           </button>
         </div>
 
-        {/* Google Login Gate */}
+        {/* Google Login Gate — only when NOT using a shared class key */}
         {needsGoogle && (
           <div
             className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs"
             style={{ background: 'var(--cp-gold-soft)', borderColor: 'color-mix(in srgb, var(--cp-gold) 45%, var(--cp-border))' }}
           >
             <div className="max-w-xs space-y-0.5">
-              <strong className="block">Sign in with Google to use AI</strong>
+              <strong className="block">Sign in with Google for Free AI</strong>
               <span style={{ color: 'var(--cp-muted)' }}>
-                Keeps the free 20 requests/day fair. Everything else works without login.
+                Protects free daily usage. If your class host sets a shared Groq key (1000/day), every member can use it without Google login.
               </span>
             </div>
             <button type="button" onClick={() => void handleGoogleLogin()} className="cp-btn cp-btn-primary min-h-[38px] px-4 text-xs">
@@ -691,13 +899,36 @@ export default function ClassBrainModal({
           </div>
         )}
 
-        {/* Host BYOK Key Box */}
+        {/* Persistent Class-Wide API Key + Free Model Picker Box */}
         {showKeyBox && (
-          <div className="space-y-2.5 rounded-2xl border p-3.5 text-xs" style={{ background: 'var(--cp-surface)', borderColor: 'var(--cp-border-strong)' }}>
+          <div className="space-y-3 rounded-2xl border p-3.5 text-xs" style={{ background: 'var(--cp-surface)', borderColor: 'var(--cp-border-strong)' }}>
+            {/* Mode switcher when class key exists */}
+            {classAiStatus?.has_key && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl p-2.5" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)' }}>
+                <span>
+                  <strong>Shared class key active</strong> ({PROVIDER_LABELS[classAiStatus.provider ?? 'groq']} · {classAiStatus.remaining}/{classAiStatus.limit} left today · available to all members permanently)
+                </span>
+                {isCreator && !isShowcase && (
+                  <button
+                    type="button"
+                    disabled={savingClassKey}
+                    onClick={() => void handleRemoveClassKey()}
+                    className="font-bold underline"
+                    style={{ color: 'var(--cp-danger)' }}
+                  >
+                    Remove key
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-1">
-              <strong className="text-xs">Use your own verified API key</strong>
-              <span style={{ color: 'var(--cp-muted)' }}>Tab-only · never saved to DB</span>
+              <strong className="text-xs">
+                {isCreator && !isShowcase ? 'Save API key for ENTIRE class (all members, all time)' : 'Optional personal API key (this tab only)'}
+              </strong>
+              <span style={{ color: 'var(--cp-muted)' }}>Encrypted AES-256-GCM on server</span>
             </div>
+
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <select
                 value={byokProvider}
@@ -708,7 +939,7 @@ export default function ClassBrainModal({
                 className="cp-input text-xs"
                 aria-label="AI provider"
               >
-                <option value="groq">Groq</option>
+                <option value="groq">Groq (1000/day default)</option>
                 <option value="openai">OpenAI</option>
                 <option value="gemini">Gemini</option>
               </select>
@@ -719,39 +950,101 @@ export default function ClassBrainModal({
                   setByokKey(e.target.value);
                   setByokVerified(false);
                 }}
-                placeholder="Paste API key..."
+                placeholder="Paste API key (e.g. gsk_...)"
                 className="cp-input text-xs sm:col-span-2"
                 autoComplete="off"
               />
             </div>
-            <input
-              type="text"
-              value={byokModel}
-              onChange={(e) => setByokModel(e.target.value)}
-              placeholder={`Optional model override (vision default: ${PROVIDER_DEFAULTS[byokProvider].vision})`}
-              className="cp-input text-xs"
-              autoComplete="off"
-            />
+
+            {isCreator && !isShowcase && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--cp-muted)' }}>
+                    Daily limit for this class (default 1000/day)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    value={dailyLimitInput}
+                    onChange={(e) => setDailyLimitInput(e.target.value)}
+                    className="cp-input text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--cp-muted)' }}>
+                    Default model (optional — blank = auto)
+                  </label>
+                  <input
+                    type="text"
+                    value={selectedModel}
+                    onChange={(e) => setSelectedModel(e.target.value)}
+                    placeholder="Any model ID or leave blank"
+                    className="cp-input text-xs"
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-2">
+              {isCreator && !isShowcase && !readOnly && (
+                <button
+                  type="button"
+                  disabled={savingClassKey || byokKey.trim().length < 16}
+                  onClick={() => void handleSaveClassKey()}
+                  className="cp-btn cp-btn-primary min-h-[36px] px-3.5 text-xs"
+                >
+                  {savingClassKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                  Verify &amp; Save for Class
+                </button>
+              )}
               <button
                 type="button"
-                disabled={verifyingKey || needsGoogle}
-                onClick={() => void handleVerifyKey()}
+                disabled={verifyingKey || byokKey.trim().length < 16}
+                onClick={() => void handleVerifyPersonalKey()}
                 className="cp-btn cp-btn-secondary min-h-[36px] px-3 text-xs"
               >
                 {verifyingKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                Verify &amp; use key
+                Use for this tab only
               </button>
               {byokVerified && (
-                <button type="button" onClick={handleClearKey} className="text-xs font-semibold underline" style={{ color: 'var(--cp-muted)' }}>
-                  Switch back to Free (20/day)
+                <button type="button" onClick={handleClearPersonalKey} className="text-xs font-semibold underline" style={{ color: 'var(--cp-muted)' }}>
+                  Clear tab key
                 </button>
               )}
             </div>
           </div>
         )}
 
-        {/* 5-task selector (wraps neatly on narrow 320px phones) */}
+        {/* Model selector — NO model limit on either Free API or Class API! */}
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="text"
+            list="cp-ai-models"
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value)}
+            placeholder="Model: Auto (pick or type ANY model ID)"
+            className="cp-input min-w-[200px] flex-1 text-xs"
+            aria-label="Choose or type any AI model"
+          />
+          <datalist id="cp-ai-models">
+            {availableModels.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+          <button
+            type="button"
+            disabled={loadingModels || (needsGoogle && !byokKey.trim())}
+            onClick={() => void handleLoadModels()}
+            className="cp-btn cp-btn-secondary min-h-[38px] shrink-0 px-3 text-xs"
+          >
+            {loadingModels ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+            Load models
+          </button>
+        </div>
+
+        {/* 5-task selector */}
         <div className="flex flex-wrap gap-1.5">
           {taskTabs.map((item) => {
             const Icon = item.icon;
@@ -778,7 +1071,7 @@ export default function ClassBrainModal({
           })}
         </div>
 
-        {/* One-time ephemeral photo input */}
+        {/* One-time ephemeral photo input (high-res up to 2048px for sharp timetable text!) */}
         <div
           className="space-y-2 rounded-2xl border border-dashed p-3"
           style={{ background: 'var(--cp-surface-alt)', borderColor: 'var(--cp-border-strong)' }}
@@ -795,7 +1088,7 @@ export default function ClassBrainModal({
                 <div className="min-w-0 text-xs">
                   <p className="truncate font-bold">{imageMeta.name}</p>
                   <p style={{ color: 'var(--cp-muted)' }}>
-                    {formatBytes(imageMeta.approxBytes)} · {imageMeta.width}×{imageMeta.height} · RAM only
+                    {formatBytes(imageMeta.approxBytes)} · {imageMeta.width}×{imageMeta.height} HD · RAM only
                   </p>
                 </div>
               </div>
@@ -815,10 +1108,10 @@ export default function ClassBrainModal({
                 {preparingImg ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4 shrink-0" />}
                 <span>
                   {preparingImg
-                    ? 'Preparing photo in memory...'
+                    ? 'Preparing HD photo in memory...'
                     : task === 'doubt'
                       ? 'Attach question photo (optional)'
-                      : 'Upload photo (timetable / datesheet / syllabus)'}
+                      : 'Upload photo (HD crop gives best accuracy)'}
                 </span>
               </span>
               <span
@@ -849,23 +1142,31 @@ export default function ClassBrainModal({
             style={{ background: 'var(--cp-success-soft)', borderColor: 'color-mix(in srgb, var(--cp-success) 35%, transparent)', color: 'var(--cp-success)' }}
           >
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>Photo sent once &amp; cleared from memory — nothing saved to database.</span>
+            <span>
+              Photo sent once &amp; cleared from memory{usedModelLabel ? ` (${usedModelLabel})` : ''} — nothing saved to database.
+            </span>
           </div>
         )}
 
-        {/* Context / Prompt form */}
+        {/* Prominent PROMPT BOX (explain exactly what to read & add!) */}
         <form onSubmit={(e) => void handleAsk(e)} className="space-y-2.5">
-          <textarea
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            rows={task === 'doubt' ? 3 : 3}
-            maxLength={4000}
-            className="cp-input w-full text-sm"
-            placeholder={TASK_PLACEHOLDERS[task]}
-          />
+          <div className="space-y-1">
+            <label htmlFor="cp-ai-prompt" className="block text-xs font-bold">
+              Prompt — Tell AI exactly what to read &amp; add
+            </label>
+            <textarea
+              id="cp-ai-prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              rows={4}
+              maxLength={4000}
+              className="cp-input min-h-[96px] w-full text-sm"
+              placeholder={PROMPT_PLACEHOLDERS[task]}
+            />
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>
-              {imageDataUrl ? 'Add optional context or tap Scan Photo.' : 'Upload a photo OR paste text above.'}
+              Zero guessing: blank or blurry cells are skipped &amp; flagged for review.
             </span>
             <button
               type="submit"
@@ -875,13 +1176,13 @@ export default function ClassBrainModal({
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {busy
                 ? imageDataUrl
-                  ? 'Scanning & discarding...'
-                  : 'Thinking...'
+                  ? 'Reading & discarding photo...'
+                  : 'Running prompt...'
                 : task === 'doubt'
-                  ? 'Ask ClassBrain'
+                  ? 'Send Prompt'
                   : imageDataUrl
-                    ? 'Scan Photo'
-                    : 'Parse Preview'}
+                    ? 'Scan Photo with Prompt'
+                    : 'Run Prompt'}
             </button>
           </div>
         </form>
@@ -897,45 +1198,122 @@ export default function ClassBrainModal({
           </div>
         )}
 
+        {/* Anti-hallucination warnings */}
+        {warnings.length > 0 && (
+          <div
+            className="space-y-1 rounded-2xl border p-3 text-xs"
+            style={{ background: 'var(--cp-gold-soft)', borderColor: 'color-mix(in srgb, var(--cp-gold) 45%, var(--cp-border))' }}
+          >
+            <div className="flex items-center gap-1.5 font-bold">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--cp-gold)' }} />
+              <span>Please double-check these items</span>
+            </div>
+            <ul className="list-disc space-y-0.5 pl-5" style={{ color: 'var(--cp-ink)' }}>
+              {warnings.map((w, i) => (
+                <li key={`${w}-${i}`}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Expandable raw transcription check */}
+        {transcription && (
+          <div className="rounded-2xl border text-xs" style={{ background: 'var(--cp-surface)', borderColor: 'var(--cp-border)' }}>
+            <button
+              type="button"
+              onClick={() => setShowTranscription((v) => !v)}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-left font-bold"
+            >
+              <span>What AI literally read (check accuracy)</span>
+              {showTranscription ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+            {showTranscription && (
+              <pre
+                className="max-h-40 overflow-y-auto whitespace-pre-wrap border-t px-3.5 py-2.5 font-mono text-[11px]"
+                style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}
+              >
+                {transcription}
+              </pre>
+            )}
+          </div>
+        )}
+
         {/* Doubt answer */}
         {reply && (
           <div className="space-y-1.5 rounded-2xl border p-4 text-sm leading-relaxed" style={{ background: 'var(--cp-surface-alt)', borderColor: 'var(--cp-border)' }}>
-            <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--cp-copper-strong)' }}>
-              ClassBrain Reply
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--cp-copper-strong)' }}>
+              <span>ClassBrain Reply</span>
+              {usedModelLabel && <span className="font-mono normal-case" style={{ color: 'var(--cp-muted)' }}>{usedModelLabel}</span>}
             </div>
             <p className="whitespace-pre-wrap">{reply}</p>
           </div>
         )}
 
-        {/* Timetable preview */}
+        {/* INLINE-EDITABLE Timetable preview */}
         {(parsedPeriods.length > 0 || (task === 'parse_timetable' && parseNote)) && (
           <div className="space-y-2.5 rounded-2xl border p-3.5 text-xs" style={{ background: 'var(--cp-surface-alt)', borderColor: 'var(--cp-border)' }}>
             {parseNote && <p style={{ color: 'var(--cp-muted)' }}>{parseNote}</p>}
             {parsedPeriods.length > 0 && (
               <>
-                <div className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
+                <p className="text-[11px] font-semibold" style={{ color: 'var(--cp-muted)' }}>
+                  Review &amp; edit any cell below before applying to your timetable:
+                </p>
+                <div className="max-h-64 space-y-2 overflow-y-auto pr-0.5">
                   {parsedPeriods.map((p, i) => (
-                    <div key={`${p.weekday}-${p.subject}-${p.start_time}-${i}`} className="flex items-center justify-between gap-2 rounded-xl px-3 py-2" style={{ background: 'var(--cp-surface)' }}>
-                      <div className="min-w-0">
-                        <strong>{WEEKDAY_NAMES[p.weekday] ?? `Day ${p.weekday}`}</strong> · {p.subject}
-                        {(p.teacher || p.room) && (
-                          <span style={{ color: 'var(--cp-muted)' }}> ({[p.teacher, p.room].filter(Boolean).join(', ')})</span>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="font-mono text-[11px]" style={{ color: 'var(--cp-muted)' }}>
-                          {p.start_time ?? '--:--'}–{p.end_time ?? '--:--'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setParsedPeriods((prev) => prev.filter((_, idx) => idx !== i))}
-                          className="rounded p-1"
-                          style={{ color: 'var(--cp-danger)' }}
-                          aria-label="Remove period"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                    <div
+                      key={i}
+                      className="grid grid-cols-1 gap-1.5 rounded-xl p-2.5 sm:grid-cols-12 sm:items-center"
+                      style={{ background: 'var(--cp-surface)' }}
+                    >
+                      <select
+                        value={p.weekday}
+                        onChange={(e) => updatePeriod(i, { weekday: Number(e.target.value) })}
+                        className="cp-input py-1.5 text-xs sm:col-span-2"
+                        aria-label="Day"
+                      >
+                        {WEEKDAY_NAMES.map((dName, wd) => (
+                          <option key={wd} value={wd}>{dName}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="time"
+                        value={p.start_time ?? ''}
+                        onChange={(e) => updatePeriod(i, { start_time: e.target.value || null })}
+                        className="cp-input py-1.5 text-xs sm:col-span-2"
+                        aria-label="Start time"
+                      />
+                      <input
+                        type="time"
+                        value={p.end_time ?? ''}
+                        onChange={(e) => updatePeriod(i, { end_time: e.target.value || null })}
+                        className="cp-input py-1.5 text-xs sm:col-span-2"
+                        aria-label="End time"
+                      />
+                      <input
+                        type="text"
+                        value={p.subject}
+                        onChange={(e) => updatePeriod(i, { subject: e.target.value })}
+                        placeholder="Subject"
+                        className="cp-input py-1.5 text-xs font-semibold sm:col-span-3"
+                        aria-label="Subject"
+                      />
+                      <input
+                        type="text"
+                        value={p.room ?? ''}
+                        onChange={(e) => updatePeriod(i, { room: e.target.value })}
+                        placeholder="Room"
+                        className="cp-input py-1.5 text-xs sm:col-span-2"
+                        aria-label="Room"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setParsedPeriods((prev) => prev.filter((_, idx) => idx !== i))}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg sm:col-span-1"
+                        style={{ color: 'var(--cp-danger)' }}
+                        aria-label="Remove period"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ))}
                 </div>
