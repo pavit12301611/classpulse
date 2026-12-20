@@ -11,6 +11,9 @@ on:
     paths:
       - 'android/**'
       - 'public/manifest.webmanifest'
+      - 'public/icon-192.png'
+      - 'public/icon-512.png'
+      - 'public/brand-logo.png'
       - '.github/workflows/android-apk.yml'
 
 permissions:

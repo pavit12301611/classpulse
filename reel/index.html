@@ -164,15 +164,19 @@
       .brand-badge {
         width: 48px;
         height: 48px;
-        border-radius: 16px;
-        background: linear-gradient(135deg, #5b5ce6 0%, #ff6b6b 100%);
-        color: #ffffff;
-        font-size: 22px;
-        font-weight: 800;
+        border-radius: 14px;
+        background: #4a4de6;
+        overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
-        letter-spacing: -0.02em;
+        box-shadow: 0 6px 16px rgba(74, 77, 230, 0.35);
+      }
+
+      .brand-badge img {
+        width: 114%;
+        height: 114%;
+        object-fit: cover;
       }
 
       .brand-name {
@@ -516,17 +520,22 @@
       }
 
       .cta-logo {
-        width: 96px;
-        height: 96px;
-        border-radius: 28px;
-        background: rgba(255, 255, 255, 0.96);
-        color: #5b5ce6;
-        font-size: 40px;
-        font-weight: 800;
+        width: 118px;
+        height: 118px;
+        border-radius: 32px;
+        background: #4a4de6;
+        overflow: hidden;
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 16px 40px rgba(30, 27, 75, 0.28);
+        box-shadow: 0 20px 44px rgba(30, 27, 75, 0.35);
+        border: 3px solid rgba(255, 255, 255, 0.65);
+      }
+
+      .cta-logo img {
+        width: 114%;
+        height: 114%;
+        object-fit: cover;
       }
 
       .cta-code-card {
@@ -602,7 +611,7 @@
         </div>
         <div class="hud-row">
           <div class="brand-chip">
-            <div class="brand-badge">CP</div>
+            <div class="brand-badge"><img src="./assets/img/logo-mark.png" alt="" /></div>
             <div class="brand-name">ClassPulse</div>
           </div>
           <div class="scene-tag" id="hud-tag">NO LOGIN · FREE</div>
@@ -782,7 +791,7 @@
         <div class="scrim-bottom"></div>
 
         <div class="cta-phone-inner" id="s7-phone">
-          <div class="cta-logo" id="s7-logo">CP</div>
+          <div class="cta-logo" id="s7-logo"><img src="./assets/img/logo-mark.png" alt="" /></div>
           <div>
             <div style="font-size: 50px; font-weight: 800; color: #ffffff; text-shadow: 0 6px 24px rgba(30, 27, 75, 0.35); letter-spacing: -0.03em">ClassPulse</div>
             <div style="font-size: 21px; font-weight: 800; color: #fff8ee; margin-top: 6px; letter-spacing: 0.04em; text-transform: uppercase">100% Free · Zero Ads</div>

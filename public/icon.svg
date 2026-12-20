@@ -1,6 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" fill="none">
-  <rect width="192" height="192" rx="44" fill="#4F46E5"/>
-  <rect x="6" y="6" width="180" height="180" rx="40" stroke="#818CF8" stroke-width="3" stroke-opacity="0.45"/>
-  <path d="M26 104 C 48 104, 56 104, 68 104 L 82 60 L 100 132 L 116 86 L 128 104 L 166 104" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="116" cy="86" r="10" fill="#FBBF24"/>
+  <rect width="192" height="192" rx="46" fill="#4A4DE6"/>
+  <rect x="6" y="6" width="180" height="180" rx="40" stroke="#8C90FA" stroke-width="4" stroke-opacity="0.45"/>
+  <!-- Symbolic open classroom book (zero text) -->
+  <path d="M36 74 C 58 64, 80 70, 96 86 C 112 70, 134 64, 156 74 L 156 128 C 134 118, 112 124, 96 140 C 80 124, 58 118, 36 128 Z" fill="#FFFDF9"/>
+  <!-- Rising pulse wave across the open book -->
+  <path d="M52 94 C 66 94, 70 106, 80 98 C 88 92, 92 58, 100 58 C 108 58, 110 112, 120 112 C 128 112, 132 94, 144 94" stroke="#4A4DE6" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M52 94 C 66 94, 70 106, 80 98 C 88 92, 92 58, 100 58 C 108 58, 110 112, 120 112 C 128 112, 132 94, 144 94" stroke="#FFFDF9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Coral & mint clay spark dots -->
+  <circle cx="114" cy="44" r="14" fill="#F26B46"/>
+  <circle cx="122" cy="68" r="6" fill="#3CC9B8"/>
 </svg>

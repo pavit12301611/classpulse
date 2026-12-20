@@ -153,10 +153,10 @@ export function LandingView({
         >
           <div className="flex min-w-0 items-center gap-2">
             <span
-              className="flex h-9 w-9 shrink-0 items-center justify-center text-xs font-black text-white"
-              style={{ background: 'var(--cp-grad-brand)', borderRadius: '14px 10px 14px 14px' }}
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[11px] shadow-sm"
+              style={{ background: '#4A4DE6' }}
             >
-              CP
+              <img src="/logo-mark.png" alt="" className="h-[114%] w-[114%] max-w-none object-cover" />
             </span>
             <span className="truncate text-[15px] font-black tracking-tight sm:text-base">ClassPulse</span>
             {!isInsideApk && (
