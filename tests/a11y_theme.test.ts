@@ -160,4 +160,21 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(landing).toContain("includes('ClassPulseAPK')");
     expect(landing).toContain('releases/latest/download/ClassPulse.apk');
   });
+
+  it('prevents mobile GPU lag regressions (no background-attachment: fixed, no blur-3xl, no unconditional mobile backdrop-blur)', () => {
+    expect(css).not.toContain('background-attachment: fixed');
+    expect(css).toContain('touch-action: manipulation');
+    expect(css).toContain('content-visibility: auto');
+
+    const landing = readFileSync(resolve('src/views/LandingView.tsx'), 'utf8');
+    expect(landing).not.toContain('blur-3xl');
+    expect(landing).not.toContain('backdrop-blur-');
+
+    const app = readFileSync(resolve('src/App.tsx'), 'utf8');
+    expect(app).not.toContain('backdrop-blur-');
+
+    const sheets = readFileSync(resolve('src/components/Sheets.tsx'), 'utf8');
+    expect(sheets).toContain('cp-modal-backdrop');
+    expect(sheets).not.toContain('backdropFilter');
+  });
 });

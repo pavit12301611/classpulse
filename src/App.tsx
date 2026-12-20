@@ -806,10 +806,10 @@ export function App() {
     <div className="flex min-h-dvh flex-col pb-24">
       <a href="#main-content" className="cp-skip-link">Skip to content</a>
 
-      {/* Frosted Sticky App Bar */}
+      {/* Frosted Sticky App Bar (zero-blur crisp mobile glass) */}
       <header
-        className="no-print sticky top-0 z-30 border-b px-3 py-2.5 backdrop-blur-md"
-        style={{ background: 'var(--cp-surface-glass)', borderColor: 'var(--cp-border)' }}
+        className="no-print cp-glass sticky top-0 z-30 border-b px-3 py-2.5"
+        style={{ borderColor: 'var(--cp-border)' }}
       >
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -1076,13 +1076,12 @@ export function App() {
         ) : null}
       </main>
 
-      {/* Bottom Navigation Bar — plush soft clay dock */}
+      {/* Bottom Navigation Bar — plush soft clay dock (zero-blur crisp mobile glass) */}
       <nav
-        className="no-print fixed bottom-0 left-0 right-0 z-30 rounded-t-[30px] border-t px-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl"
+        className="no-print cp-glass fixed bottom-0 left-0 right-0 z-30 rounded-t-[30px] border-t px-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2.5"
         style={{
-          background: 'var(--cp-surface-glass)',
           borderColor: 'var(--cp-border)',
-          boxShadow: '0 -12px 30px rgba(67,76,122,0.12), inset 0 2px 3px rgba(255,255,255,0.45)',
+          boxShadow: '0 -10px 26px rgba(67,76,122,0.12)',
         }}
         aria-label="Class navigation"
       >
