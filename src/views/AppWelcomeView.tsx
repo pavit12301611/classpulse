@@ -9,6 +9,7 @@ export function AppWelcomeView({
   onJoin,
   onCreate,
   onTryDemo,
+  onOpenAuth,
   onOpenRecover,
   onOpenPrivacy,
   onOpenTerms,
@@ -24,6 +25,7 @@ export function AppWelcomeView({
   onJoin: () => void;
   onCreate: () => void;
   onTryDemo: () => void;
+  onOpenAuth?: () => void;
   onOpenRecover: () => void;
   onOpenPrivacy: () => void;
   onOpenTerms: () => void;
@@ -40,7 +42,7 @@ export function AppWelcomeView({
   return (
     <main
       id="main-content"
-      className="cp-screen-in mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-4 py-8"
+      className="cp-screen-in mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]"
     >
       <div className="my-auto space-y-6">
         {/* App Brand Mark */}
@@ -173,6 +175,11 @@ export function AppWelcomeView({
               <button type="button" onClick={onCreate} className="cp-btn cp-btn-gold w-full justify-center">
                 <Plus className="h-4 w-4" aria-hidden="true" /> Create a new class
               </button>
+              {onOpenAuth && (
+                <button type="button" onClick={onOpenAuth} className="cp-btn cp-btn-secondary w-full justify-center text-xs font-bold">
+                  Sign in with Google or Email
+                </button>
+              )}
             </section>
 
             {/* Saved classes on this account */}

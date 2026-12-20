@@ -512,6 +512,18 @@ export function SettingsTab({
             </button>
           )}
         </div>
+        <p className="rounded-xl px-3 py-2 text-[11px] leading-relaxed" style={{ background: 'var(--cp-surface-alt)', color: 'var(--cp-muted)' }}>
+          <strong>Auto-updates ON:</strong> New features, timetable upgrades, and design fixes load automatically every time you open ClassPulse — no uninstall needed.{' '}
+          <a
+            href="https://github.com/pavit12301611/classpulse/releases/latest/download/ClassPulse.apk"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-bold underline"
+            style={{ color: 'var(--cp-copper-strong)' }}
+          >
+            Download latest Android APK
+          </a>
+        </p>
 
         {isCreator && !snapshot.classRecord.is_showcase && !snapshot.classRecord.archived_at && (
           <button type="button" onClick={() => setShowArchiveModal(true)} className="cp-btn cp-btn-secondary mt-2 w-full text-xs">

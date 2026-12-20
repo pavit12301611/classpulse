@@ -103,7 +103,7 @@ export function JoinCreateView({
   };
 
   return (
-    <main id="main-content" className="cp-screen-in mx-auto min-h-dvh w-full max-w-md px-4 py-6">
+    <main id="main-content" className="cp-screen-in mx-auto min-h-dvh w-full max-w-md px-4 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <button type="button" onClick={onBack} className="cp-btn cp-btn-secondary mb-5 min-h-[40px] px-3 text-sm">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
       </button>

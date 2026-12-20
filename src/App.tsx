@@ -679,6 +679,7 @@ export function App() {
               onJoin={() => navigate({ name: 'join', mode: 'join', code: '' }, '/join')}
               onCreate={() => navigate({ name: 'join', mode: 'create', code: '' }, '/join?mode=create')}
               onTryDemo={handleTryDemo}
+              onOpenAuth={() => setShowAuth(true)}
               onOpenRecover={() => navigate({ name: 'fix-access' }, '/fix-access')}
               onOpenPrivacy={() => navigate({ name: 'privacy' }, '/privacy')}
               onOpenTerms={() => navigate({ name: 'terms' }, '/terms')}
@@ -693,6 +694,7 @@ export function App() {
               busyDemo={busyDemo}
             />
           </Suspense>
+          {authModalEl}
           {toastEl}
         </>
       );
@@ -885,12 +887,12 @@ export function App() {
   ];
 
   return (
-    <div className="flex min-h-dvh flex-col pb-24">
+    <div className="flex min-h-dvh flex-col pb-[calc(5.75rem+env(safe-area-inset-bottom))]">
       <a href="#main-content" className="cp-skip-link">Skip to content</a>
 
-      {/* Frosted Sticky App Bar (zero-blur crisp mobile glass) */}
+      {/* Frosted Sticky App Bar (zero-blur crisp mobile glass + safe-area top) */}
       <header
-        className="no-print cp-glass sticky top-0 z-30 border-b px-3 py-2.5"
+        className="no-print cp-glass sticky top-0 z-30 border-b px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4"
         style={{ borderColor: 'var(--cp-border)' }}
       >
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
@@ -1003,7 +1005,7 @@ export function App() {
       </div>
 
       {/* Main Content Area */}
-      <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 px-4 py-4">
+      <main id="main-content" className="mx-auto w-full max-w-4xl flex-1 px-3.5 py-4 sm:px-6">
         {loadingClass && !snapshot ? (
           <div className="space-y-3" aria-busy="true">
             <div className="cp-skeleton h-36 w-full" />
@@ -1164,9 +1166,9 @@ export function App() {
         ) : null}
       </main>
 
-      {/* Bottom Navigation Bar — plush soft clay dock (zero-blur crisp mobile glass) */}
+      {/* Bottom Navigation Bar — plush soft clay dock (zero-blur crisp mobile glass, un-clipped labels) */}
       <nav
-        className="no-print cp-glass fixed bottom-0 left-0 right-0 z-30 rounded-t-[30px] border-t px-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2.5"
+        className="no-print cp-glass fixed bottom-0 left-0 right-0 z-30 rounded-t-[26px] border-t px-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 sm:rounded-t-[30px] sm:px-3"
         style={{
           borderColor: 'var(--cp-border)',
           boxShadow: '0 -10px 26px rgba(67,76,122,0.12)',
@@ -1182,7 +1184,7 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className="flex min-h-[48px] flex-col items-center justify-center rounded-full text-[11px] font-bold transition"
+                className="flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-[18px] px-1 text-[10px] font-bold transition sm:text-[11px]"
                 style={{
                   color: active ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
                   background: active ? 'var(--cp-grad-soft)' : 'transparent',
@@ -1190,23 +1192,23 @@ export function App() {
                 }}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon className="mb-0.5 h-5 w-5" aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
+                <Icon className="mb-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="max-w-full truncate">{item.label}</span>
               </button>
             );
           })}
           <button
             type="button"
             onClick={() => setShowMoreSheet(true)}
-            className="flex min-h-[48px] flex-col items-center justify-center rounded-full text-[11px] font-bold transition"
+            className="flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-[18px] px-1 text-[10px] font-bold transition sm:text-[11px]"
             style={{
               color: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
               background: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-grad-soft)' : 'transparent',
               boxShadow: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-shadow-inset)' : 'none',
             }}
           >
-            <LayoutGrid className="mb-0.5 h-5 w-5" aria-hidden="true" />
-            <span>{t('navMore')}</span>
+            <LayoutGrid className="mb-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className="max-w-full truncate">{t('navMore')}</span>
           </button>
         </div>
       </nav>

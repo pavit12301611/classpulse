@@ -92,7 +92,8 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     const sheets = readFileSync(resolve('src/components/Sheets.tsx'), 'utf8');
     expect(sheets).toContain('createPortal(');
     expect(sheets).toContain('document.body');
-    expect(sheets).toContain('items-center justify-center');
+    expect(sheets).toContain('sm:items-center');
+    expect(sheets).toContain('items-end justify-center');
   });
 
   it('enforces destroy_class & leave_class security invariants in SQL migration and UI', () => {
@@ -193,5 +194,33 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(app).toContain('cp.v1.lastActiveClassId');
     expect(app).toContain('AppWelcomeView');
     expect(app).toContain('Switch class & student');
+  });
+
+  it('wires native APK Google OAuth deep-link handoff and responsive mobile framing', () => {
+    const manifest = readFileSync(resolve('android/app/src/main/AndroidManifest.xml'), 'utf8');
+    expect(manifest).toContain('android:launchMode="singleTask"');
+    expect(manifest).toContain('android:scheme="classpulse"');
+    expect(manifest).toContain('android:host="auth"');
+
+    const activity = readFileSync(resolve('android/app/src/main/java/app/classpulse/school/MainActivity.java'), 'utf8');
+    expect(activity).toContain('/auth/v1/authorize');
+    expect(activity).toContain('mapAuthCallbackToWebUrl');
+
+    const auth = readFileSync(resolve('src/lib/auth.ts'), 'utf8');
+    expect(auth).toContain('classpulse://auth/callback');
+    expect(auth).toContain('skipBrowserRedirect: true');
+
+    const css = readFileSync(resolve('src/index.css'), 'utf8');
+    expect(css).toContain('.cp-grid-frame');
+    expect(css).toContain('.cp-grid-cell');
+
+    const webManifest = readFileSync(resolve('public/manifest.webmanifest'), 'utf8');
+    expect(webManifest).toContain('"start_url": "/?app=1"');
+
+    const landing = readFileSync(resolve('src/views/LandingView.tsx'), 'utf8');
+    expect(landing).toContain('hidden min-h-[34px] gap-1.5 px-3 text-xs font-bold md:inline-flex');
+
+    const sheets = readFileSync(resolve('src/components/Sheets.tsx'), 'utf8');
+    expect(sheets).toContain('items-end justify-center');
   });
 });

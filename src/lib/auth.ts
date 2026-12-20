@@ -107,15 +107,36 @@ export async function verifyEmailSignInOtp(email: string, token: string): Promis
   return { userId: data.user.id, email: data.user.email ?? null };
 }
 
+export function isAndroidApkShell(): boolean {
+  return typeof navigator !== 'undefined' && navigator.userAgent.includes('ClassPulseAPK');
+}
+
+function getOAuthRedirectUrl(): string {
+  // Custom deep-link returns from Chrome straight back into MainActivity with WebView PKCE verifier intact
+  return isAndroidApkShell() ? 'classpulse://auth/callback' : window.location.origin;
+}
+
 /**
  * Direct OAuth Sign-In (Google enabled in Supabase).
+ * Inside the Android APK, MainActivity intercepts /auth/v1/authorize and opens Chrome
+ * (since Google blocks embedded WebViews), then routes classpulse://auth/callback back in.
  */
 export async function signInWithOAuthProvider(provider: OAuthProvider): Promise<{ ok: true } | { error: string }> {
   const sb = getSupabase();
   if (!sb) return { error: 'Supabase is not configured.' };
+  const redirectTo = getOAuthRedirectUrl();
+  if (isAndroidApkShell()) {
+    const { data, error } = await sb.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+    if (error || !data?.url) return { error: friendlyAuthError(error ?? new Error('Could not start Google sign-in.')) };
+    window.location.href = data.url;
+    return { ok: true };
+  }
   const { error } = await sb.auth.signInWithOAuth({
     provider,
-    options: { redirectTo: window.location.origin },
+    options: { redirectTo },
   });
   if (error) return { error: friendlyAuthError(error) };
   return { ok: true };
@@ -192,9 +213,19 @@ export async function verifyRecoverEmailOtp(email: string, token: string): Promi
 export async function linkOAuthIdentity(provider: OAuthProvider): Promise<{ ok: true } | { error: string }> {
   const sb = getSupabase();
   if (!sb) return { error: 'Supabase is not configured.' };
+  const redirectTo = getOAuthRedirectUrl();
+  if (isAndroidApkShell()) {
+    const { data, error } = await sb.auth.linkIdentity({
+      provider,
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+    if (error || !data?.url) return { error: friendlyAuthError(error ?? new Error('Could not start Google linking.')) };
+    window.location.href = data.url;
+    return { ok: true };
+  }
   const { error } = await sb.auth.linkIdentity({
     provider,
-    options: { redirectTo: window.location.origin },
+    options: { redirectTo },
   });
   if (error) return { error: friendlyAuthError(error) };
   return { ok: true };

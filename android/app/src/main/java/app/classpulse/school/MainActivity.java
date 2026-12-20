@@ -22,6 +22,8 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     private static final String APP_URL = "https://classpulse-blond.vercel.app/?app=1";
     private static final String ALLOWED_HOST = "classpulse-blond.vercel.app";
+    private static final String AUTH_SCHEME = "classpulse";
+    private static final String AUTH_HOST = "auth";
     private static final int FILE_CHOOSER_REQ = 1001;
 
     private WebView webView;
@@ -43,6 +45,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -54,7 +57,7 @@ public class MainActivity extends Activity {
 
         String ua = settings.getUserAgentString();
         if (ua != null && !ua.contains("ClassPulseAPK")) {
-            settings.setUserAgentString(ua + " ClassPulseAPK/1.1");
+            settings.setUserAgentString(ua + " ClassPulseAPK/1.2");
         }
 
         webView.setWebViewClient(new WebViewClient() {
@@ -63,6 +66,20 @@ public class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
                 String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+                String path = uri.getPath() == null ? "" : uri.getPath();
+
+                // Returning OAuth callback deep link from Chrome -> load back in WebView with PKCE verifier intact
+                if (AUTH_SCHEME.equals(scheme) && AUTH_HOST.equals(host)) {
+                    String mapped = mapAuthCallbackToWebUrl(uri);
+                    view.loadUrl(mapped);
+                    return true;
+                }
+
+                // Launch Supabase OAuth authorize URLs in Chrome (Google blocks embedded WebViews with 403 disallowed_useragent)
+                if ("https".equals(scheme) && host.endsWith(".supabase.co") && path.startsWith("/auth/v1/authorize")) {
+                    openExternally(uri);
+                    return true;
+                }
 
                 if ("https".equals(scheme) &&
                     (ALLOWED_HOST.equals(host) || host.endsWith(".supabase.co"))) {
@@ -112,10 +129,29 @@ public class MainActivity extends Activity {
         webView.loadUrl(startUrl);
     }
 
+    private String mapAuthCallbackToWebUrl(Uri callbackUri) {
+        StringBuilder sb = new StringBuilder(APP_URL);
+        String query = callbackUri.getEncodedQuery();
+        if (query != null && !query.isEmpty()) {
+            sb.append("&").append(query);
+        }
+        String fragment = callbackUri.getEncodedFragment();
+        if (fragment != null && !fragment.isEmpty()) {
+            sb.append("#").append(fragment);
+        }
+        return sb.toString();
+    }
+
     private String resolveStartUrl(Intent intent) {
         if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
             Uri data = intent.getData();
-            if ("https".equals(data.getScheme()) && ALLOWED_HOST.equals(data.getHost())) {
+            String scheme = data.getScheme() == null ? "" : data.getScheme().toLowerCase();
+            String host = data.getHost() == null ? "" : data.getHost().toLowerCase();
+
+            if (AUTH_SCHEME.equals(scheme) && AUTH_HOST.equals(host)) {
+                return mapAuthCallbackToWebUrl(data);
+            }
+            if ("https".equals(scheme) && ALLOWED_HOST.equals(host)) {
                 return data.toString();
             }
         }
@@ -125,8 +161,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        setIntent(intent);
         String next = resolveStartUrl(intent);
-        if (!APP_URL.equals(next) && webView != null) {
+        if (webView != null && !APP_URL.equals(next)) {
             webView.loadUrl(next);
         }
     }

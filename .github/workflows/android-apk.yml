@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - 'android/**'
+      - 'public/manifest.webmanifest'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -21,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -89,8 +90,9 @@ jobs:
             KS_PASS="$ANDROID_KEYSTORE_PASSWORD"
             KEY_ALIAS="$ANDROID_KEY_ALIAS"
             KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            echo "Signing with permanent GitHub Actions release keystore (alias: $KEY_ALIAS)"
           else
-            # Deterministic CI signing key when owner Play/release keystore secret isn't set yet
+            echo "::warning title=Using temporary CI keystore::Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD (run scripts/setup-android-signing.sh) so future APKs update in-place."
             keytool -genkeypair -v -keystore release.keystore -storepass classpulse123 \
               -alias classpulse -keypass classpulse123 -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=ClassPulse, OU=Education, O=ClassPulse, L=Agra, S=UP, C=IN"
@@ -124,11 +126,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.1.0"
+          TAG="v1.2.0"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" ClassPulse.apk --clobber
           else
             gh release create "$TAG" ClassPulse.apk \
               --title "ClassPulse Android App $TAG" \
-              --notes "Native app-mode Android APK: one-time Privacy Policy confirmation, direct Create/Join flow, auto-opens your last active class every launch, built-in class & sibling switcher, zero trackers/ads."
+              --notes "Responsive mobile polish across every screen (320px–desktop), native bottom-sheet modals, restored Student Solvers dock grid, PWA App Mode shortcuts, and upgraded CI signing diagnostics."
           fi
