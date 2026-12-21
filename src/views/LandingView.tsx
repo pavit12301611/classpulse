@@ -145,38 +145,39 @@ export function LandingView({
         }}
       />
 
-      {/* Sleek Floating Pill Nav — uncluttered on 320px–430px phones, APK button in desktop header */}
-      <header className="sticky top-0 z-30 mx-auto max-w-6xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6">
+      {/* Sleek Sticky Top Bar — clean edge-to-edge on mobile (no bulky oval), soft rounded-2xl on tablet/desktop */}
+      <header className="sticky top-0 z-30 w-full sm:mx-auto sm:max-w-6xl sm:px-6 sm:pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div
-          className="cp-clay-pill cp-glass flex items-center justify-between gap-2 rounded-full border px-3 py-2 sm:px-4"
+          className="cp-glass flex items-center justify-between gap-1.5 border-b px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:rounded-2xl sm:border sm:px-4 sm:py-2 sm:shadow-[var(--cp-shadow-1)]"
           style={{ borderColor: 'var(--cp-border)' }}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center">
-              <img src="/logo-mark.png" alt="" className="h-10 w-10 object-contain drop-shadow-sm" />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center sm:h-9 sm:w-9">
+              <img src="/logo-mark.png" alt="" className="h-8 w-8 object-contain drop-shadow-sm sm:h-9 sm:w-9" />
             </span>
             <span className="truncate text-[15px] font-black tracking-tight sm:text-base">ClassPulse</span>
             {!isInsideApk && (
               <button
                 type="button"
                 onClick={() => setShowApkModal(true)}
-                className="cp-btn cp-btn-secondary ml-1 hidden min-h-[34px] gap-1.5 px-3 text-xs font-bold md:inline-flex"
+                className="cp-btn cp-btn-secondary ml-0.5 inline-flex min-h-[32px] gap-1 px-2 text-xs font-bold sm:ml-1 sm:min-h-[34px] sm:gap-1.5 sm:px-3"
                 aria-label="Download Android app"
+                title="Download Android app"
               >
                 <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Download app</span>
+                <span className="hidden min-[390px]:inline">App</span>
               </button>
             )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <button type="button" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} className="cp-btn cp-btn-secondary min-h-[36px] px-2.5 text-xs sm:min-h-[38px] sm:px-3">
+            <button type="button" onClick={() => setLang(lang === 'en' ? 'hi' : 'en')} className="cp-btn cp-btn-secondary min-h-[34px] px-2 text-xs sm:min-h-[38px] sm:px-3">
               {lang === 'en' ? 'हिन्दी' : 'EN'}
             </button>
             <button
               type="button"
               onClick={onToggleTheme}
-              className="cp-btn cp-btn-secondary h-[36px] min-h-0 w-[36px] p-0 sm:h-[38px] sm:w-[38px]"
+              className="cp-btn cp-btn-secondary h-[34px] min-h-0 w-[34px] p-0 sm:h-[38px] sm:w-[38px]"
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -185,14 +186,14 @@ export function LandingView({
               <button
                 type="button"
                 onClick={onOpenAccount}
-                className="cp-btn cp-btn-secondary min-h-[36px] gap-1.5 px-3 text-xs sm:min-h-[38px]"
+                className="cp-btn cp-btn-secondary min-h-[34px] gap-1.5 px-2.5 text-xs sm:min-h-[38px] sm:px-3"
                 aria-label={`Account status: signed in as ${userEmail}`}
               >
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: 'var(--cp-success)' }} aria-hidden="true" />
                 <span>Account</span>
               </button>
             ) : (
-              <button type="button" onClick={onOpenAuth} className="cp-btn cp-btn-primary min-h-[36px] px-3.5 text-xs sm:min-h-[38px]">Sign in</button>
+              <button type="button" onClick={onOpenAuth} className="cp-btn cp-btn-primary min-h-[34px] px-3 text-xs sm:min-h-[38px] sm:px-3.5">Sign in</button>
             )}
           </div>
         </div>

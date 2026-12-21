@@ -1,0 +1,34 @@
+[
+  {
+    "id": "r1-pov-11pm",
+    "title": "POV 11:30 PM Meme (Dark Neon)",
+    "theme": "dark_night",
+    "duration_s": 22.0,
+    "bytes": 4095051,
+    "path": "reel/ab-pack/renders/r1-pov-11pm.mp4"
+  },
+  {
+    "id": "r2-topper-secret",
+    "title": "Chill Topper Secret (Warm Light Editorial)",
+    "theme": "light_editorial",
+    "duration_s": 22.76,
+    "bytes": 2666217,
+    "path": "reel/ab-pack/renders/r2-topper-secret.mp4"
+  },
+  {
+    "id": "r3-pdf-magic",
+    "title": "10s PDF-to-Quiz Magic (Bold Coral Pop)",
+    "theme": "pop_coral",
+    "duration_s": 22.07,
+    "bytes": 3732791,
+    "path": "reel/ab-pack/renders/r3-pdf-magic.mp4"
+  },
+  {
+    "id": "r4-founder-2am",
+    "title": "Honest 2 AM Builder Log (Twilight Polaroid)",
+    "theme": "founder_2am",
+    "duration_s": 23.44,
+    "bytes": 2641941,
+    "path": "reel/ab-pack/renders/r4-founder-2am.mp4"
+  }
+]
