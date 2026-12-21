@@ -146,7 +146,7 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(teacher).toContain('Protected by class RLS');
   });
 
-  it('ships real Android APK project, signing workflow, and subtle left-side Download app button hidden inside APK', () => {
+  it('ships real Android APK project, signing workflow, and compact App button hidden inside APK', () => {
     const manifest = readFileSync(resolve('android/app/src/main/AndroidManifest.xml'), 'utf8');
     expect(manifest).toContain('android:usesCleartextTraffic="false"');
     expect(manifest).toContain('android:allowBackup="false"');
@@ -157,9 +157,11 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(activity).toContain('MIXED_CONTENT_NEVER_ALLOW');
 
     const landing = readFileSync(resolve('src/views/LandingView.tsx'), 'utf8');
-    expect(landing).toContain('Download app');
+    expect(landing).toContain('>App</span>');
+    expect(landing).toContain('aria-label="Download Android app"');
     expect(landing).toContain("includes('ClassPulseAPK')");
     expect(landing).toContain('releases/latest/download/ClassPulse.apk');
+    expect(landing).not.toContain('cp-clay-pill cp-glass flex items-center justify-between gap-2 rounded-full');
   });
 
   it('prevents mobile GPU lag regressions (no background-attachment: fixed, no blur-3xl, no unconditional mobile backdrop-blur)', () => {
@@ -218,7 +220,8 @@ describe('design system WCAG AA contrast & SEO/PWA contract', () => {
     expect(webManifest).toContain('"start_url": "/?app=1"');
 
     const landing = readFileSync(resolve('src/views/LandingView.tsx'), 'utf8');
-    expect(landing).toContain('hidden min-h-[34px] gap-1.5 px-3 text-xs font-bold md:inline-flex');
+    expect(landing).toContain('inline-flex min-h-[32px] gap-1 px-2 text-xs font-bold');
+    expect(landing).toContain('sm:rounded-2xl');
 
     const sheets = readFileSync(resolve('src/components/Sheets.tsx'), 'utf8');
     expect(sheets).toContain('items-end justify-center');
