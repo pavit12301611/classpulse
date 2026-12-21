@@ -253,6 +253,9 @@ export function JoinCreateView({
           <button type="submit" disabled={busy || !online} className="cp-btn cp-btn-primary w-full">
             {busy ? 'Please wait...' : mode === 'join' ? 'Join class' : 'Create class & get code'}
           </button>
+          <p className="text-center text-[11px] leading-snug" style={{ color: 'var(--cp-muted)' }}>
+            Nickname &amp; emoji only — no phone, birthdate, ads, or trackers. Under 18? Use with parent/guardian permission.
+          </p>
         </form>
 
         <div className="mt-5 border-t pt-4 text-center text-sm" style={{ borderColor: 'var(--cp-border)', color: 'var(--cp-muted)' }}>

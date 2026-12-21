@@ -21,22 +21,59 @@ export function PrivacyView({ onBack }: { onBack: () => void }) {
 
       <article className="cp-card space-y-5 p-6 text-sm leading-relaxed">
         <h1 className="text-2xl font-bold tracking-tight">
-          {hi ? 'गोपनीयता नीति (DPDP Act 2023)' : 'Privacy Policy (DPDP Act 2023 posture)'}
+          {hi ? 'गोपनीयता नीति (DPDP · GDPR · CIPA · CAN-SPAM)' : 'Privacy Policy (DPDP · GDPR · CIPA · CAN-SPAM)'}
         </h1>
         <p>
           {hi
-            ? 'ClassPulse कम से कम व्यक्तिगत डेटा लेता है — "ज़ीरो डेटा" का झूठा दावा नहीं।'
-            : 'ClassPulse collects minimum personal data by design (we do not falsely claim "zero data").'}
+            ? 'ClassPulse कम से कम व्यक्तिगत डेटा लेता है — "ज़ीरो डेटा" का झूठा दावा नहीं। यह सादे शब्दों में पारदर्शिता है (कानूनी सलाह नहीं)।'
+            : 'ClassPulse collects minimum personal data by design (we do not falsely claim "zero data"). Plain-language disclosure — not formal legal advice.'}
         </p>
 
         <section className="space-y-2">
           <h2 className="text-base font-bold">{hi ? 'हम क्या लेते हैं' : 'What we collect'}</h2>
           <ul className="list-disc space-y-1 pl-5">
             <li><strong>{hi ? 'ज़रूरी:' : 'Required:'}</strong> {hi ? 'निकनेम + इमोजी अवतार + एक गुमनाम यूज़र आईडी।' : 'Nickname + emoji avatar + an internal anonymous user id.'}</li>
-            <li><strong>{hi ? 'वैकल्पिक:' : 'Optional:'}</strong> {hi ? 'ईमेल (सिर्फ तभी जब आप एक्सेस सेव करें)।' : 'Email address (only if you choose to save your access).'}</li>
+            <li><strong>{hi ? 'वैकल्पिक:' : 'Optional:'}</strong> {hi ? 'ईमेल / Google लॉगिन (सिर्फ तभी जब आप एक्सेस सेव करें)।' : 'Email address or Google sign-in (only if you choose to sync/save access).'}</li>
             <li><strong>{hi ? 'क्लास कंटेंट:' : 'Generated:'}</strong> {hi ? 'अपलोड किए गए नोट्स, नोटिस, सुझाव और न्यूनतम एरर लॉग।' : 'Uploaded notes, notices, feedback messages, minimal error telemetry (PII stripped).'}</li>
-            <li><strong>{hi ? 'कभी नहीं लेते:' : 'Never collected:'}</strong> {hi ? 'फ़ोन नंबर, जन्मतिथि/उम्र, विज्ञापन, ट्रैकर, प्रोफ़ाइलिंग या कुकीज़।' : 'Phone numbers, age/birthdate, photos of people, trackers, ads, profiling analytics, or ad cookies.'}</li>
+            <li><strong>{hi ? 'कभी नहीं लेते:' : 'Never collected:'}</strong> {hi ? 'फ़ोन नंबर, जन्मतिथि/उम्र, विज्ञापन, सेशन-रीप्ले, ट्रैकर, प्रोफ़ाइलिंग या विज्ञापन कुकीज़।' : 'Phone numbers, age/birthdate, photos of people, session replay, ads, profiling analytics, or ad cookies.'}</li>
           </ul>
+        </section>
+
+        <section className="space-y-2 rounded-xl border p-4" style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface-alt)' }}>
+          <h2 className="text-base font-bold">{hi ? '1. DPDP Act 2023 (भारत) — उम्र और अभिभावक अनुमति' : '1. DPDP Act 2023 (India) — Age & Parental Consent'}</h2>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>{hi ? '18 वर्ष से कम उम्र के छात्र बिना ईमेल/लॉगिन के सिर्फ़ निकनेम + इमोजी से क्लास कोड द्वारा जुड़ सकते हैं।' : 'Students under 18 can join with a class code using only a nickname and emoji — no email, phone, or birthdate required.'}</li>
+            <li>{hi ? 'वैकल्पिक Google/ईमेल अकाउंट केवल 18+ या माता-पिता / अभिभावक की अनुमति से ही बनाएँ।' : 'Optional Google or email accounts are for users aged 18+ or used with verifiable parent/guardian permission.'}</li>
+            <li>{hi ? 'बच्चों की कोई ट्रैकिंग, बिहेवियरल मॉनिटरिंग या टारगेटेड विज्ञापन नहीं (DPDP Section 9)।' : 'No tracking, behavioural monitoring, or targeted advertising aimed at children (DPDP Act Section 9).'}</li>
+            <li>{hi ? 'सहमति कभी भी वापस लें — Settings → Danger Zone से डेटा हटाएँ या नीचे दिए ईमेल पर लिखें। डेटा क्षेत्र: Supabase ap-south-1 (मुंबई, भारत)।' : 'Withdraw consent or erase data anytime via Settings → Danger Zone or by emailing us. Primary database region: Supabase ap-south-1 (Mumbai, India).'}</li>
+          </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-bold">{hi ? '2. GDPR (EU/EEA) — फ़ॉन्ट और IP पता' : '2. GDPR (EU/EEA) — Fonts & IP Address'}</h2>
+          <ul className="list-disc space-y-1 pl-5">
+            <li><strong>{hi ? 'कोई बाहरी Google Fonts नहीं:' : 'No external Google Fonts:'}</strong> {hi ? 'हम केवल सिस्टम/सेल्फ़-होस्टेड फ़ॉन्ट उपयोग करते हैं (CSP font-src \'self\') — आपका IP कभी Google Fonts को नहीं भेजा जाता।' : 'We use only local/system fonts locked by CSP (font-src \'self\') — zero requests go to fonts.googleapis.com or fonts.gstatic.com.'}</li>
+            <li><strong>{hi ? 'IP पता:' : 'Transient IP handling:'}</strong> {hi ? 'Vercel (होस्टिंग) और Supabase (डेटाबेस) केवल राउटिंग, सुरक्षा और रेट-लिमिटिंग के लिए IP पते को अस्थायी रूप से प्रोसेस करते हैं; इसे बेचा या प्रोफ़ाइल नहीं किया जाता।' : 'Vercel (hosting) and Supabase (database/auth) process IP addresses transiently solely for routing, security, and rate-limiting — never sold or used for profiling.'}</li>
+            <li><strong>{hi ? 'आपके अधिकार:' : 'Your rights:'}</strong> {hi ? 'पहुँच, सुधार, एक्सपोर्ट और मिटाने का अधिकार (ऐप के Settings में उपलब्ध)।' : 'Right to access, rectify, export, and erase your personal data directly from Settings or by email.'}</li>
+          </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-bold">{hi ? '3. CIPA (US) — कोई सेशन-रीप्ले ट्रैकिंग नहीं' : '3. CIPA (US) — Zero Session Replay Tracking'}</h2>
+          <p>
+            {hi
+              ? 'हम कोई भी सेशन-रीप्ले या स्क्रीन-रिकॉर्डिंग स्क्रिप्ट (जैसे Hotjar, Clarity, PostHog, FullStory, LogRocket) या थर्ड-पार्टी विज्ञापन पिक्सेल नहीं चलाते। हमारा Content Security Policy script-src \'self\' पर लॉक है।'
+              : 'ClassPulse runs zero session replay, keystroke capture, heatmap, or third-party ad-pixel scripts (no Hotjar, Microsoft Clarity, PostHog, FullStory, LogRocket, or Meta/Google ads). Our CSP strictly enforces script-src \'self\'.'}
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-base font-bold">{hi ? '4. CAN-SPAM — सिर्फ़ लॉगिन कोड ईमेल (कोई मार्केटिंग नहीं)' : '4. CAN-SPAM — Transactional Emails Only'}</h2>
+          <p>
+            {hi
+              ? 'ClassPulse केवल आपके द्वारा मांगे गए 6-अंकीय लॉगिन / रिकवरी OTP ईमेल भेजता है। कोई न्यूज़लेटर, प्रचार या मार्केटिंग ईमेल नहीं। अपना ईमेल हटाने या ऑप्ट-आउट करने के लिए कभी भी pavitsingh1611@gmail.com पर लिखें।'
+              : 'ClassPulse sends only user-requested transactional 6-digit login or recovery OTP emails — zero newsletters, marketing blasts, or promotional drips. To opt out and remove any saved account email, reply or write to pavitsingh1611@gmail.com anytime.'}
+          </p>
         </section>
 
         <section className="space-y-2">
@@ -63,11 +100,11 @@ export function PrivacyView({ onBack }: { onBack: () => void }) {
         </section>
 
         <section className="space-y-1">
-          <h2 className="text-base font-bold">{hi ? 'डेटा हटवाना (Self-Service + संपर्क)' : 'Self-Service Data Deletion & Contact'}</h2>
+          <h2 className="text-base font-bold">{hi ? 'डेटा हटवाना और शिकायत अधिकारी (Grievance)' : 'Self-Service Deletion & Grievance Contact'}</h2>
           <p style={{ color: 'var(--cp-muted)' }}>
             {hi
-              ? 'ऐप के Settings → Danger Zone से आप खुद: (1) क्लास छोड़ सकते हैं, (2) अपनी बनाई क्लास को हमेशा के लिए destroy कर सकते हैं, या (3) "Delete my data & sign out" दबाकर अपना निजी डेटा हटा सकते हैं। वैकल्पिक ईमेल/auth रिकॉर्ड हटवाने के लिए pavitsingh1611@gmail.com पर लिखें।'
-              : 'Inside Settings → Danger Zone you can directly: (1) leave a class, (2) permanently destroy a class you created (including uploaded note files), or (3) tap "Delete my data & sign out" to erase your memberships, completions, quiz attempts, recovery codes, AI usage logs, and feedback rows. To purge an optional saved auth email account, write to pavitsingh1611@gmail.com.'}
+              ? 'ऐप के Settings → Danger Zone से आप खुद: (1) क्लास छोड़ सकते हैं, (2) अपनी बनाई क्लास हमेशा के लिए destroy कर सकते हैं, या (3) "Delete my data & sign out" दबाकर निजी डेटा हटा सकते हैं। शिकायत या वैकल्पिक ईमेल/auth रिकॉर्ड हटवाने के लिए: Pavit Singh (pavitsingh1611@gmail.com) — लक्ष्य जवाब समय: 7 कार्य दिवस (अधिकतम 30 दिन)।'
+              : 'Inside Settings → Danger Zone you can directly: (1) leave a class, (2) permanently destroy a class you created (including uploaded note files), or (3) tap "Delete my data & sign out" to erase your memberships, completions, quiz attempts, recovery codes, AI usage logs, and feedback rows. Grievance & Data Protection contact: Pavit Singh (pavitsingh1611@gmail.com) — target response within 7 business days (outer limit: 30 days).'}
           </p>
         </section>
       </article>
@@ -83,12 +120,14 @@ export function TermsView({ onBack }: { onBack: () => void }) {
       </button>
       <article className="cp-card space-y-4 p-6 text-sm leading-relaxed">
         <h1 className="text-2xl font-bold tracking-tight">Terms of Use</h1>
-        <p>ClassPulse is a free, open-source (MIT) classroom coordination tool built for students.</p>
+        <p>ClassPulse is a free, open-source (MIT) classroom coordination tool built for students. Plain-language terms — not formal legal advice.</p>
         <ul className="list-disc space-y-1.5 pl-5">
+          <li><strong>Age &amp; guardian permission:</strong> Joining with a class code only needs a nickname and emoji (no email or birthdate). Optional Google or email accounts require age 18+ or verifiable parent/guardian permission (DPDP Act 2023).</li>
           <li>Share only schoolwork, timetables, notices, notes, and helpful student/community events.</li>
           <li>Do not upload illegal, abusive, copyrighted textbooks, or private personal photos.</li>
           <li>No SVG files or executable HTML are allowed — server-enforced limits protect everyone.</li>
-          <li>Flagged items surface directly to the class creator inside the app.</li>
+          <li>No marketing emails or session replay tracking — only transactional login OTPs when requested.</li>
+          <li>Flagged items surface directly to the class creator inside the app. For complaints or removal requests, email <code>pavitsingh1611@gmail.com</code>.</li>
           <li>No paid SLA is promised; the project runs on free tiers with self-hosting documented in <code>SELF-HOSTING.md</code>.</li>
         </ul>
       </article>

@@ -539,6 +539,19 @@ export function LandingView({
               <p className="text-sm leading-relaxed" style={{ color: 'var(--cp-muted)' }}>
                 No follower counts, no random 1:1 DMs, no scrolling traps. Group discussions live in topic channels with Quiet Mode for exam focus, and the Doubt Box hides names from classmates while teachers moderate flagged posts.
               </p>
+              <button
+                type="button"
+                onClick={onOpenPrivacy}
+                className="inline-flex flex-wrap items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition hover:opacity-85"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--cp-success) 38%, transparent)',
+                  background: 'var(--cp-success-soft)',
+                  color: 'var(--cp-success)',
+                }}
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>DPDP-friendly · No ads · No session replay · No Google Fonts</span>
+              </button>
             </div>
             <div className="flex flex-wrap gap-2.5">
               <button type="button" onClick={onTryDemo} disabled={busyDemo} className="cp-btn cp-btn-primary">
