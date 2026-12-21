@@ -764,6 +764,14 @@ export function App() {
         showToast(email ? `Signed in as ${email}!` : 'Signed in!');
       }}
       onOpenRecoveryCode={() => navigate({ name: 'fix-access', initialTab: 'code' }, '/fix-access?tab=code')}
+      onOpenPrivacy={() => {
+        setShowAuth(false);
+        navigate({ name: 'privacy' }, '/privacy');
+      }}
+      onOpenTerms={() => {
+        setShowAuth(false);
+        navigate({ name: 'terms' }, '/terms');
+      }}
     />
   );
 

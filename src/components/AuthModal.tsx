@@ -25,14 +25,19 @@ export function AuthModal({
   onClose,
   onSignedIn,
   onOpenRecoveryCode,
+  onOpenPrivacy,
+  onOpenTerms,
 }: {
   open: boolean;
   onClose: () => void;
   onSignedIn: (userId: string, email: string | null) => void;
   onOpenRecoveryCode: () => void;
+  onOpenPrivacy?: () => void;
+  onOpenTerms?: () => void;
 }) {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [consent, setConsent] = useState(false);
   const [step, setStep] = useState<'choose' | 'otp'>('choose');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +54,10 @@ export function AuthModal({
   const handleGoogle = async () => {
     setError(null);
     setInfo(null);
+    if (!consent) {
+      setError('Please confirm you are 18+ or have parent/guardian permission first.');
+      return;
+    }
     setBusy('google');
     try {
       const res = await signInWithOAuthProvider('google');
@@ -62,6 +71,10 @@ export function AuthModal({
     e.preventDefault();
     setError(null);
     setInfo(null);
+    if (!consent) {
+      setError('Please confirm you are 18+ or have parent/guardian permission first.');
+      return;
+    }
     setBusy('email');
     try {
       const res = await sendEmailSignInOtp(email);
@@ -113,11 +126,50 @@ export function AuthModal({
 
         {step === 'choose' ? (
           <>
+            <label
+              htmlFor="auth-consent"
+              className="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs leading-snug"
+              style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface-alt)' }}
+            >
+              <input
+                id="auth-consent"
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => {
+                  setConsent(e.target.checked);
+                  if (e.target.checked) setError(null);
+                }}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--cp-copper-strong)]"
+              />
+              <span>
+                I am <strong>18+</strong> or have <strong>parent/guardian permission</strong>, and agree to the{' '}
+                {onOpenPrivacy ? (
+                  <button type="button" onClick={onOpenPrivacy} className="font-semibold underline" style={{ color: 'var(--cp-copper-strong)' }}>
+                    Privacy Policy
+                  </button>
+                ) : (
+                  <a href="/privacy" className="font-semibold underline" style={{ color: 'var(--cp-copper-strong)' }}>
+                    Privacy Policy
+                  </a>
+                )}{' '}
+                &amp;{' '}
+                {onOpenTerms ? (
+                  <button type="button" onClick={onOpenTerms} className="font-semibold underline" style={{ color: 'var(--cp-copper-strong)' }}>
+                    Terms
+                  </button>
+                ) : (
+                  <a href="/terms" className="font-semibold underline" style={{ color: 'var(--cp-copper-strong)' }}>
+                    Terms
+                  </a>
+                )}.
+              </span>
+            </label>
+
             <button
               type="button"
-              disabled={busy !== null}
+              disabled={busy !== null || !consent}
               onClick={() => void handleGoogle()}
-              className="cp-btn cp-btn-oauth"
+              className="cp-btn cp-btn-oauth disabled:opacity-55"
             >
               <GoogleIcon />
               <span>{busy === 'google' ? 'Opening Google...' : 'Continue with Google'}</span>
@@ -152,12 +204,12 @@ export function AuthModal({
                   required
                 />
               </div>
-              <button type="submit" disabled={busy !== null} className="cp-btn cp-btn-primary w-full">
+              <button type="submit" disabled={busy !== null || !consent} className="cp-btn cp-btn-primary w-full disabled:opacity-55">
                 <Mail className="h-4 w-4" aria-hidden="true" />
                 {busy === 'email' ? 'Sending 6-digit code...' : 'Send 6-digit code'}
               </button>
               <p className="text-center text-[11px]" style={{ color: 'var(--cp-muted)' }}>
-                No password required · {getOtpQuotaRemaining()} OTP sends left this hour
+                No password · Transactional login code only (no marketing emails) · {getOtpQuotaRemaining()} left this hour
               </p>
             </form>
           </>
