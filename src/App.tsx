@@ -13,6 +13,7 @@ import {
   Search,
   Send,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
   Timer,
@@ -24,6 +25,12 @@ import { HomeTab } from './components/class/HomeTab';
 import { CommandSearch, type JumpTab } from './components/CommandSearch';
 import { ConnectionChip } from './components/ConnectionChip';
 import { ModalSheet } from './components/Sheets';
+import {
+  ADMIN_SECRET_PATH,
+  checkIsPlatformAdminRpc,
+  isAdminEmail,
+  isAdminSecretRoute,
+} from './lib/admin';
 import {
   cloneDemoClassRpc,
   fetchClassSnapshot,
@@ -62,6 +69,9 @@ import { ChangelogSheet, FeedbackSheet, PrivacyView, TermsView } from './views/S
 // Lazy-load secondary class tabs, native app welcome screen & heavy modals
 const AppWelcomeView = lazy(() =>
   import('./views/AppWelcomeView').then((m) => ({ default: m.AppWelcomeView })),
+);
+const AdminPanelView = lazy(() =>
+  import('./views/AdminPanelView').then((m) => ({ default: m.AdminPanelView })),
 );
 const ClassBrainModal = lazy(() => import('./components/class/ClassBrainModal'));
 const PdfQuestionnaireModal = lazy(() =>
@@ -125,12 +135,14 @@ type Route =
   | { name: 'poster'; classId: string; code: string | null }
   | { name: 'privacy' }
   | { name: 'terms' }
+  | { name: 'admin' }
   | { name: 'not-found'; path: string };
 
 function parseRoute(): Route {
   const path = window.location.pathname;
   const params = new URLSearchParams(window.location.search);
   if (path === '/' || path === '') return { name: 'landing' };
+  if (isAdminSecretRoute(path)) return { name: 'admin' };
   if (path.startsWith('/join')) {
     const mode = params.get('mode') === 'create' ? 'create' : 'join';
     return { name: 'join', mode, code: params.get('code') ?? '' };
@@ -182,6 +194,7 @@ export function App() {
   const [userId, setUserId] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(() => !getSupabase());
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [isAdminVerified, setIsAdminVerified] = useState(false);
   const [authProvider, setAuthProvider] = useState<string | null>(null);
   const [authBanner, setAuthBanner] = useState<string | null>(null);
   const [myClasses, setMyClasses] = useState<ClassRecord[]>([]);
@@ -275,6 +288,24 @@ export function App() {
     safeSetLocal('cp_text_scale', textScale);
   }, [textScale]);
 
+  // Verify owner status server-side ONLY when the signed-in email matches the owner email.
+  // Non-owners never trigger an admin RPC and always stay false.
+  useEffect(() => {
+    if (!authReady || !isAdminEmail(userEmail)) {
+      setIsAdminVerified(false);
+      return;
+    }
+    let cancelled = false;
+    void checkIsPlatformAdminRpc().then((ok) => {
+      if (!cancelled) setIsAdminVerified(ok);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, userEmail]);
+
+  const isAdminOwner = isAdminEmail(userEmail) && isAdminVerified;
+
   // Dynamic route-level document title, description, robots & canonical URL
   useEffect(() => {
     const ORIGIN = 'https://classpulse-blond.vercel.app';
@@ -321,6 +352,11 @@ export function App() {
       description = 'Recover classroom access using a saved recovery code or verified email.';
       robots = 'noindex,nofollow';
       canonical = `${ORIGIN}/fix-access`;
+    } else if (route.name === 'admin') {
+      title = 'ClassPulse';
+      description = 'Private page.';
+      robots = 'noindex,nofollow';
+      canonical = `${ORIGIN}/`;
     } else if (route.name === 'not-found') {
       title = 'Page not found — ClassPulse';
       description = 'The requested ClassPulse page does not exist.';
@@ -782,6 +818,8 @@ export function App() {
       userId={userId}
       userEmail={userEmail}
       authProvider={authProvider}
+      isAdmin={isAdminOwner}
+      onOpenAdmin={() => navigate({ name: 'admin' }, ADMIN_SECRET_PATH)}
       myClasses={myClasses}
       savedProfiles={savedProfiles}
       onOpenAuth={() => setShowAuth(true)}
@@ -860,6 +898,8 @@ export function App() {
         <LandingView
           savedProfiles={savedProfiles}
           userEmail={userEmail}
+          isAdmin={isAdminOwner}
+          onOpenAdmin={() => navigate({ name: 'admin' }, ADMIN_SECRET_PATH)}
           authBanner={authBanner}
           onDismissAuthBanner={() => setAuthBanner(null)}
           myClasses={myClasses}
@@ -965,6 +1005,31 @@ export function App() {
   }
   if (route.name === 'terms') {
     return <TermsView onBack={() => navigate({ name: 'landing' }, '/')} />;
+  }
+  if (route.name === 'admin') {
+    return (
+      <>
+        <a href="#main-content" className="cp-skip-link">Skip to content</a>
+        <Suspense fallback={<TabFallback />}>
+          <AdminPanelView
+            authReady={authReady}
+            userEmail={userEmail}
+            isAdminVerified={isAdminVerified}
+            theme={theme}
+            onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            onOpenAuth={() => setShowAuth(true)}
+            onBackHome={() => navigate({ name: 'landing' }, '/')}
+            onOpenClass={(cid) => {
+              setTab('home');
+              navigate({ name: 'class', classId: cid }, `/c/${cid}`);
+            }}
+            onToast={showToast}
+          />
+        </Suspense>
+        {authModalEl}
+        {toastEl}
+      </>
+    );
   }
 
   if (route.name === 'not-found') {
@@ -1095,6 +1160,19 @@ export function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {isAdminOwner && (
+              <button
+                type="button"
+                onClick={() => navigate({ name: 'admin' }, ADMIN_SECRET_PATH)}
+                className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-extrabold text-white"
+                style={{ background: 'var(--cp-grad-brand)' }}
+                aria-label="Open owner admin panel"
+                title="Admin Panel"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Admin</span>
+              </button>
+            )}
             {snapshot && (
               <button
                 type="button"
