@@ -120,8 +120,32 @@ describe('Single-Day WhatsApp Daily Digest & Class Join Link', () => {
     const digest = read('src/components/class/DigestTab.tsx');
     expect(digest).toContain('filterItemsForSingleDate');
     expect(digest).toContain('buildClassJoinUrl');
-    expect(digest).toContain('Creator WhatsApp Daily Mode');
+    expect(digest).toContain('WhatsAppLinkCard');
     expect(digest).not.toContain('tomorrowStr');
+
+    const linkCard = read('src/components/class/WhatsAppLinkCard.tsx');
+    expect(linkCard).toContain('Link Creator WhatsApp Account');
+    expect(linkCard).toContain('Scan QR Code');
+    expect(linkCard).toContain('8-Digit Code');
+    expect(linkCard).toContain('group');
+    expect(linkCard).toContain('Auto-send daily');
+
+    const proxy = read('api/wa-bridge.js');
+    expect(proxy).toContain('get_class_join_code');
+    expect(proxy).toContain('WA_BRIDGE_SECRET');
+    expect(proxy).toContain('x-bridge-secret');
+
+    const worker = read('whatsapp-bridge/server.mjs');
+    expect(worker).toContain('makeWASocket');
+    expect(worker).toContain('requestPairingCode');
+    expect(worker).toContain('groupFetchAllParticipating');
+    expect(worker).toContain('runSchedulerTick');
+    expect(worker).toContain('/join?code=');
+
+    const mig = read('supabase/migrations/20261223100000_whatsapp_schedules.sql');
+    expect(mig).toContain('class_whatsapp_schedules');
+    expect(mig).toContain('is_class_creator(class_id)');
+    expect(mig).toContain('REVOKE ALL ON TABLE public.class_whatsapp_schedules FROM PUBLIC, anon;');
 
     const home = read('src/components/class/HomeTab.tsx');
     expect(home).toContain('filterItemsForSingleDate');
