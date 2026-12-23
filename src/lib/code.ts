@@ -83,9 +83,13 @@ export interface DigestInput {
   dateLabel: string;
   periods: { start: string; subject: string; room?: string | null; note?: string | null }[];
   dueTomorrow: { subject: string; title: string }[];
+  dueLabel?: string;
+  emptyDueText?: string;
+  events?: { title: string; kind?: string }[];
   notices: { title: string; pinned?: boolean }[];
   wholeDayOverride?: { kind: 'holiday' | 'exam'; subject: string } | null;
   joinUrl?: string | null;
+  joinCode?: string | null;
 }
 
 export function buildDigestText(input: DigestInput): string {
@@ -107,14 +111,24 @@ export function buildDigestText(input: DigestInput): string {
     lines.push('');
   }
 
+  const dueHeading = input.dueLabel ?? 'Due soon';
   if (input.dueTomorrow.length > 0) {
-    lines.push('Due soon:');
+    lines.push(`${dueHeading}:`);
     input.dueTomorrow.forEach((a) => {
       lines.push(`• ${a.subject}: ${a.title}`);
     });
     lines.push('');
   } else {
-    lines.push('Due soon: Nothing urgent 🎉');
+    lines.push(`${dueHeading}: ${input.emptyDueText ?? 'Nothing urgent 🎉'}`);
+    lines.push('');
+  }
+
+  if (input.events && input.events.length > 0) {
+    lines.push('Events today:');
+    input.events.slice(0, 4).forEach((ev) => {
+      const tag = ev.kind ? `[${ev.kind.toUpperCase()}] ` : '';
+      lines.push(`• ${tag}${ev.title}`);
+    });
     lines.push('');
   }
 
@@ -127,7 +141,10 @@ export function buildDigestText(input: DigestInput): string {
   }
 
   if (input.joinUrl) {
-    lines.push(`Open live board: ${input.joinUrl}`);
+    lines.push(`Join our class: ${input.joinUrl}`);
+  }
+  if (input.joinCode) {
+    lines.push(`Class code: ${input.joinCode}`);
   }
 
   return lines.join('\n').trim();

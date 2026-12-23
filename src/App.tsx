@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarClock,
   ChevronDown,
+  Download,
   FileText,
   FlaskConical,
   HeartHandshake,
@@ -14,6 +15,7 @@ import {
   Send,
   Settings,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
   Timer,
@@ -35,8 +37,10 @@ import {
   cloneDemoClassRpc,
   fetchClassSnapshot,
   fetchUserClasses,
+  getClassJoinCodeRpc,
   SHOWCASE_CLASS_ID,
 } from './lib/api';
+import { APK_DOWNLOAD_URL } from './lib/whatsappDigest';
 import { ensureExplicitAnonymousSession, friendlyAuthError, signOutSession, switchToLocalProfile } from './lib/auth';
 import { useOnlineStatus } from './lib/dataSaver';
 import { useI18n } from './lib/i18n';
@@ -211,6 +215,8 @@ export function App() {
   const undoTimerRef = useRef<number | null>(null);
   const [createdBanner, setCreatedBanner] = useState<string | null>(null);
   const [posterCode, setPosterCode] = useState<string | null>(null);
+  const [classJoinCode, setClassJoinCode] = useState<string | null>(null);
+  const [showApkSheet, setShowApkSheet] = useState(false);
 
   // Sheets & Modals
   const [showAuth, setShowAuth] = useState(false);
@@ -305,6 +311,30 @@ export function App() {
   }, [authReady, userEmail]);
 
   const isAdminOwner = isAdminEmail(userEmail) && isAdminVerified;
+
+  // Fetch creator's join code once per loaded class so HomeTab & DigestTab include the exact /join?code=... link.
+  useEffect(() => {
+    const cid = snapshot?.classRecord.id;
+    const isCreator = snapshot?.classRecord.my_role === 'creator';
+    const isShowcase = Boolean(snapshot?.classRecord.is_showcase);
+    if (!cid || !isCreator || isShowcase) {
+      setClassJoinCode(isShowcase ? '10-DEMO' : null);
+      return;
+    }
+    let cancelled = false;
+    void getClassJoinCodeRpc(cid)
+      .then((code) => {
+        if (!cancelled) setClassJoinCode(code || null);
+      })
+      .catch(() => {
+        if (!cancelled) setClassJoinCode(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [snapshot?.classRecord.id, snapshot?.classRecord.my_role, snapshot?.classRecord.is_showcase]);
+
+  const isInsideApk = typeof navigator !== 'undefined' && navigator.userAgent.includes('ClassPulseAPK');
 
   // Dynamic route-level document title, description, robots & canonical URL
   useEffect(() => {
@@ -1198,6 +1228,27 @@ export function App() {
                 <Search className="h-4 w-4" />
               </button>
             )}
+            {!isInsideApk && (
+              <button
+                type="button"
+                onClick={() => setShowApkSheet(true)}
+                className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition active:scale-95"
+                style={{
+                  borderColor: 'color-mix(in srgb, var(--cp-success) 55%, var(--cp-border))',
+                  background: 'var(--cp-success-soft)',
+                  color: 'var(--cp-success)',
+                }}
+                aria-label="Download Android app"
+                title="Get Android App (APK)"
+              >
+                <Smartphone className="h-4 w-4" aria-hidden="true" />
+                <span
+                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--cp-surface)]"
+                  style={{ background: 'var(--cp-copper-strong)' }}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
             <ConnectionChip status={realtimeStatus} staleTime={clock.isStale} />
             <button
               type="button"
@@ -1283,6 +1334,7 @@ export function App() {
                 snapshot={snapshot}
                 clock={clock}
                 canEdit={canEdit && !readOnly}
+                joinCode={classJoinCode}
                 onOpenTimetable={() => setTab('timetable')}
                 onOpenRadar={() => setTab('radar')}
                 onOpenNotes={() => setTab('notes')}
@@ -1378,7 +1430,13 @@ export function App() {
                 <FocusTab snapshot={snapshot} onToast={showToast} />
               )}
               {tab === 'digest' && (
-                <DigestTab snapshot={snapshot} clock={clock} onToast={showToast} />
+                <DigestTab
+                  snapshot={snapshot}
+                  clock={clock}
+                  canEdit={canEdit && !readOnly}
+                  joinCode={classJoinCode}
+                  onToast={showToast}
+                />
               )}
               {tab === 'settings' && (
                 <SettingsTab
@@ -1753,6 +1811,30 @@ export function App() {
           onJump={(nextTab) => setTab(nextTab)}
         />
       )}
+
+      <ModalSheet
+        open={showApkSheet}
+        title="Get the ClassPulse App"
+        onClose={() => setShowApkSheet(false)}
+      >
+        <div className="space-y-4 text-sm">
+          <p style={{ color: 'var(--cp-muted)' }}>
+            Install ClassPulse directly on Android for instant home-screen access, faster offline timetable loading, and smoother daily WhatsApp Digest sharing.
+          </p>
+          <a
+            href={APK_DOWNLOAD_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="cp-btn cp-btn-primary w-full justify-center gap-2"
+            onClick={() => setShowApkSheet(false)}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" /> Download Android APK
+          </a>
+          <p className="text-center text-[11px]" style={{ color: 'var(--cp-muted)' }}>
+            Free · Zero ads · Zero trackers · No Play Store needed
+          </p>
+        </div>
+      </ModalSheet>
 
       {authModalEl}
 
