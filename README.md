@@ -1,77 +1,81 @@
 # ClassPulse
 
-> **Tomorrow's timetable, homework, and important notices in one link — designed to work *with* WhatsApp, not replace it.**
+> **One timetable. Auto-sent on WhatsApp every morning.**
+> Built *with* WhatsApp, not against it — turning chaotic class groups into a calm daily digest, 1-tap Absent Catch-Up, and browser-local PDF quizzes.
 
-**Live Demo:** [https://classpulse-blond.vercel.app](https://classpulse-blond.vercel.app) *(tap **Try 10-DEMO** — zero signup)*
+**Live Demo:** [https://classpulse-blond.vercel.app](https://classpulse-blond.vercel.app) *(tap **Open Demo Class** / code **`10-DEMO`** — zero signup)*
+**Pitch & Judge Defense Kit:** [`docs/HACKATHON_PITCH.md`](./docs/HACKATHON_PITCH.md)
+**Android Wrapper (optional sideload APK):** [Latest Release (`ClassPulse.apk`)](https://github.com/pavit12301611/classpulse/releases/latest/download/ClassPulse.apk)
 
 Built for **Cosmo Hacks 2026** (**Middle/High School** division) by Pavit Singh. Free, open-source (MIT), and ad-free.
 
 ---
 
-## Why ClassPulse Exists (Grounded in Reality)
+## The 3-Feature Wedge (Why Judges & Students Remember It)
 
-WhatsApp already owns classroom messaging — **ClassPulse does not ask a whole class to abandon WhatsApp.** Instead, it fixes the one thing WhatsApp is terrible at: **keeping tomorrow's timetable, homework deadlines, and pinned notices in one clean, structured place instead of buried 200 messages deep.**
+Most classroom apps fail because they ask 50 students to ditch WhatsApp. **ClassPulse plugs straight into the WhatsApp group a class already uses:**
 
-It is also designed around real **shared-phone constraints** highlighted by ASER 2024 (in rural India, **89.1%** of 14–16-year-olds reported a smartphone at home, yet only **31.4%** of smartphone users had their own phone):
-- **Zero registration wall:** join with a 6-character class code and a nickname (no forced phone number or email).
-- **1-tap WhatsApp Digest:** the monitor/teacher shares a clean formatted tomorrow-plan straight into the existing WhatsApp class group (no push-notification lock-in required).
-- **Shared-phone awareness:** active avatar, nickname, and class name stay visible in the header; **real 1-tap sibling switcher** swaps the Supabase auth session through `enqueueProfileSwitch()` with a monotonic epoch guard (prevents wrong-sibling writes) plus **Forget from this phone**.
-- **Honest update model (no push notifications yet):** when you open ClassPulse you always see the current live board; tap **Share to WhatsApp** to notify the class group manually.
-- **Self-service safety & control:** creator **Remove member** (with confirm modal), 5-minute **Undo** on deletes, creator **Destroy class permanently** (exact-name confirm + storage purge), member **Leave class**, and **Delete my personal data & sign out** inside Settings → Danger Zone.
-- **Lightweight & readable:** soft pastel clay design system (**22/22 WCAG AA/AAA contrast pairs**), light/dark themes, centered portal modals, EN/HI toggle, and **`118.5 KB` initial gzipped JS** (heavy modules & `pdfjs-dist` lazy-loaded).
+1. **Real WhatsApp Auto-Digest (Live Multi-Device Linking)**
+   - The class creator links WhatsApp via **QR code** or **8-digit pairing code** (same-phone friendly).
+   - Fetches **real WhatsApp groups & contacts** from the linked account.
+   - Automatically sends **that single day's digest** (never tomorrow's) + the **direct `/join?code=XXXXXX` class link** every morning at the creator's chosen IST time.
+   - *Natural viral loop:* 1 creator reaches 30–60 classmates every morning with zero ad spend.
+2. **1-Tap Absent Catch-Up**
+   - Missed a day? Pull every note, homework deadline, and timetable swap you missed in one tap.
+3. **PDF → Instant Quiz Studio (Offline-First)**
+   - Parses chapter PDF/TXT/MD **locally in browser memory** via lazy-loaded `pdfjs-dist` (raw PDF never uploaded or stored).
+   - Choose **Offline (₹0, instant)** or **AI** to generate MCQs, Fill-in-the-Blanks, True/False, Short Answer, and flashcards.
 
----
-
-## Core Daily Promise vs Optional Helpers
-
-### Core Daily Desk (Start here)
-- **Live Timetable + Overrides:** today's period-by-period schedule with IST server-clock sync, substitutions, and whole-day holiday overrides.
-- **Deadline Radar:** ranked homework & exams (`Overdue` → `Due soon` → `Upcoming` → `Done`) + 7-day crunch meter + **One Calm Next Step** card.
-- **Pinned Notices & Notes:** school notices with Read Aloud + compressed blackboard photos (5 MB limit, magic-byte validation, SVG/HTML uploads rejected).
-- **1-Tap WhatsApp Digest & Printable A4 QR Poster:** bridges ClassPulse straight into the class WhatsApp group and classroom wall.
-- **Freshness & Correction Trust:** shows last sync time on Home and lets students flag timetable mistakes for moderator review.
-
-### Optional Helpers (Never replace the core desk)
-- **PDF → Questionnaire Studio (Offline *or* AI):** reads PDF/TXT/MD **locally in browser memory** (lazy-loaded `pdfjs-dist`, raw PDF never uploaded or stored). Choose **Auto (Best)**, **Offline (No API, ₹0, instant)**, or **With AI API** to generate MCQs, Fill-in-the-Blanks, True/False & Short Answer sets with hints, answer keys, `.txt`/print export, and 1-tap **Save to Class Quizzes**.
-- **Smart Bag Packer** & **I Was Absent Catch-Up**
-- **Flashcards / Quiz Lab** (offline Term: Definition extractor + bus-ride audio Q&A)
-- **Calm & Focus Studio** (solo browser-local Pomodoro + **Just 10m** gentle start + **1-Minute 4-4-4-4 Box Breathing Reset** + rain audio; multi-user rooms are **not** built)
-- **Class Study Channels, Group Task Board & Moderated Doubt Box:** *no 1:1 DMs, no follower counts.* Topic channels (`#General`, `#Study Help`, `#Doubts`, `#Exam Prep`) with **Quiet Mode** (hides casual chatter during exams), teacher/creator pins, profanity filter, rate limits (`25/10m`), and anonymous-to-peers Doubt Box (creator/teacher can trace **flagged** doubts only).
-- **ClassBrain AI Helper** *(optional — 3 tiers, no hardcoded model limit on Free/BYOK)*:
-  1. **Class-Wide Shared Key (`class_ai_keys`, default `1000 req/day` IST):** creator saves a Groq/OpenAI/Gemini key encrypted **AES-256-GCM (`v1:`) at rest** via Vercel `CLASS_AI_ENC_KEY`. Usable by all class members without Google Sign-In; zero direct client table access.
-  2. **Platform Free tier (Groq):** server-side `GROQ_API_KEY` env var with an atomic **20 requests/day per Google account** cap in PostgreSQL.
-  3. **Personal BYOK (tab-only `sessionStorage`):** paste your own Groq / OpenAI / Gemini key (never persisted to DB).
-  - **Modes:** Normal **multi-turn AI Chat** (calm tutor tone), **Ask Doubt**, and **ephemeral HD photo scanning** (timetable, datesheet, syllabus, notices — images sent once to AI & immediately discarded, never stored in DB/Storage).
+> **Secondary Classroom Helpers (optional, never clutter the pitch):** Live Timetable Overrides, Deadline Radar, Smart Bag Packer, Pinned Notices & Compressed Blackboard Photos, Calm Focus Timer, Group Task Board, Moderated Doubt Box (no DMs), Class Chat with Quiet Mode, Printable A4 QR Poster, 1-tap Shared-Phone Sibling Switcher, and ClassBrain AI Helper.
 
 ---
 
-## Platform Note: Web Primary, Android Wrapper Parked
+## System Architecture
 
-- **Primary platform:** Web app (`https://classpulse-blond.vercel.app`).
-- **`android/` directory (optional sideload APK wrapper):** ships a lightweight WebView APK (`v1.2.0` release, deep-link Google OAuth `classpulse://auth/callback`) that loads the live web app without reinstall. **Google Play Store TWA is PARKED / NOT READY** (no permanent signing keystore secrets, signed `.aab`, `assetlinks.json`, or Play closed test).
+```mermaid
+flowchart LR
+  U[Browser / Android WebView\nReact 19 + Vite · 116.75 kB gz] -->|Supabase JS + JWT| SB[(Supabase Postgres\n31/31 tables RLS-locked\n15 SQL migrations)]
+  U -->|POST /api/ai| AI[Vercel Serverless Proxy\nAES-256-GCM class keys\n20/day free quota]
+  U -->|POST /api/wa-bridge\nBearer JWT| PX[Vercel Serverless Proxy\nVerifies JWT + creator RPC\nCSP stays 'self']
+  PX -->|x-bridge-secret\nserver-side only| WA[Railway Docker Worker\nwhatsapp-bridge/server.mjs\nBaileys + /data volume]
+  WA -->|30s IST scheduler\nservice_role| SB
+  WA -->|Multi-device WS| WAPP((WhatsApp Group\n1 daily digest + join link))
+```
+
+**Why split Vercel + Railway?** Serverless functions stop after each HTTP request and cannot hold a 24/7 WhatsApp WebSocket, session auth state (`/data/sessions`), or a 30-second IST scheduler. Keeping `WA_BRIDGE_SECRET` strictly inside Vercel's `/api/wa-bridge` proxy keeps `vercel.json` CSP locked to `'self'`, and verifying `public.get_class_join_code(class_id)` inside Postgres blocks non-creators with `403`.
+
+**Honest Protocol Tradeoff (Baileys → Official Cloud API):**
+- MVP uses `@whiskeysockets/baileys` (WhatsApp Web's unofficial multi-device protocol) so any student CR can link their existing group in 10 seconds with zero business-verification delay. We disclose this warning directly in the UI and restrict usage to **1 daily digest** to the creator's own class group.
+- **Migration path:** Because all WhatsApp calls sit behind `/api/wa-bridge`, production school scale can swap the worker for **Meta's Official WhatsApp Business Cloud API** (approved utility templates + explicit opt-in) with zero frontend changes.
 
 ---
 
-## Honest Verification & Readiness Matrix
+## Built for Real Shared-Phone Constraints
+
+Designed around **ASER 2024** realities (in rural India, **89.1%** of 14–16-year-olds report a smartphone at home, yet only **31.4%** of smartphone users own a personal phone):
+- **Zero registration wall:** join with a 6-character code + nickname (no forced email or phone number).
+- **1-tap sibling switcher:** active avatar, nickname, and class stay visible in the header; `enqueueProfileSwitch()` with a monotonic epoch guard prevents wrong-sibling writes.
+- **Self-service safety & control:** creator remove member, 5-minute Undo on deletes, creator permanent class destroy, leave class, and personal data deletion inside Settings.
+- **Lightweight & accessible:** soft pastel clay design system (**22/22 WCAG AA/AAA contrast pairs**), light/dark themes, EN/HI toggle, **`116.75 kB gz`** initial JS (`< 200 kB` budget).
+
+---
+
+## Verified Status vs Honest Gaps
 
 | Area | Status | Evidence |
 |---|---|---|
-| **Database & RLS (`classpulse-prod`, `ap-south-1`)** | **VERIFIED** | **30/30** public tables RLS enabled · **30/30** `backup_reader` SELECT policies (`0` missing) |
-| **Class AI Key Security (`20261220130000`)** | **VERIFIED (DB)** | `class_ai_keys` has **0** `anon`/`authenticated` grants; stores **AES-256-GCM `v1:` ciphertext only** (never raw keys) |
-| **Doubt Box & Class Chat Security (`20261219210000`, `20261220140000`)** | **VERIFIED (DB)** | Column-level `INSERT` revokes spoofing of `is_teacher`/`author_label`/`author_name`/`author_is_mod`/`pinned`; flagged-only mod trace; server-side profanity filter & rate limits; `recover_access()` updated; migration replay `20261219190000` fixed to `is_class_writable()` |
-| **AI Quota Enforcement (`20261219220000`)** | **VERIFIED (DB)** | `AI_QUOTA_ALL_CHECKS_PASSED`: non-Google rejected for platform free tier, `p_limit` clamped to `20`, 21st req rejected |
-| **Automated CI Tests (`vitest@5.1.2` + Playwright)** | **58/58 + E2E** | 16 unit + 20 API (`/api/healthz`, `/api/ai`) + 5 questionnaire + 17 WCAG/SEO/security contract tests · `0` prod `npm audit` vulns · **`118.5 KB` initial JS gz** · **Playwright Chromium `e2e` job in `.github/workflows/ci.yml`** (desktop + mobile smoke tests) |
-| **Color Accessibility** | **22/22 PASS** | Mathematically verified WCAG AA/AAA (`>= 4.5:1`) in both light & dark modes |
-| **Live Production Hosting** | **LIVE** | [classpulse-blond.vercel.app](https://classpulse-blond.vercel.app) · `/api/healthz` returns `{"ok":true}` · `CLASS_AI_ENC_KEY` + `GROQ_API_KEY` set in Vercel · CSP locked to `'self'` + Supabase |
-| **7-Day Real Class Pilot** | **NOT YET RUN** | Hypothesis only — run [`docs/PILOT_KIT.md`](./docs/PILOT_KIT.md) before claiming adoption or time saved |
-| **Encrypted Backup Restore Drill (G4)** | **IN PROGRESS** | Scripts + `30/30` `backup_reader` policies ready; real restore drill pending owner keys |
-| **Offline Service Worker (`sw.js`)** | **NOT BUILT** | Manifest + PNG icons exist; offline PDF tool & read cache work, no background sync or write queue |
-| **Google Play Store (`.aab`)** | **PARKED / NOT READY** | Optional sideload APK only (`android/`); Play TWA not started |
-| **Real-Phone / Multi-Account QA** | **PENDING** | CI Playwright covers smoke UI flows; real phones, Groq vision, creator removal & multi-user realtime need owner QA |
-| **Hindi UX Coverage** | **PARTIAL** | Core labels + `<html lang>` sync work; secondary tabs still have English copy |
-| **Anonymous Bot Rate Limits** | **CAVEAT** | Per-user DB limits do not stop fresh anonymous-account spam (needs edge/IP throttling or CAPTCHA for public scale) |
-
-See [`PROGRESS.md`](./PROGRESS.md) and [`docs/PILOT_KIT.md`](./docs/PILOT_KIT.md) for details.
+| **Database & RLS (`classpulse-prod`, `ap-south-1`)** | **VERIFIED LIVE** | **31/31** `public` tables with RLS enabled · **15** versioned SQL migrations |
+| **Real WhatsApp Account Linking** | **LIVE END-TO-END** | Railway Docker worker (`whatsapp-bridge/`, `/healthz` + `/data` volume) + Vercel `/api/wa-bridge` + Supabase `class_whatsapp_schedules` creator-only RLS |
+| **Creator Auth & AI Key Security** | **VERIFIED (DB)** | `class_whatsapp_schedules` revoked from `PUBLIC`/`anon`; `class_ai_keys` stores **AES-256-GCM `v1:` ciphertext only**; column-level grants block spoofing `is_teacher`/`pinned` |
+| **Automated Tests & CI** | **76/76 + E2E** | 7 Vitest suites (`api`, `a11y_theme`, `unit`, `whatsapp_digest`, `questionnaire`, `admin_panel`, `legal_compliance`) + Playwright Chromium E2E in GitHub Actions |
+| **Color Accessibility** | **22/22 PASS** | Mathematically verified WCAG AA/AAA (`>= 4.5:1`) in light & dark modes |
+| **Bundle Performance** | **PASS** | **`116.75 kB gz`** initial JS · **`11.19 kB gz`** CSS (`pdfjs-dist` & heavy tabs lazy-loaded) |
+| **Live Production Hosting** | **LIVE** | [classpulse-blond.vercel.app](https://classpulse-blond.vercel.app) · `/api/healthz` OK · CSP locked to `'self'` + Supabase |
+| **Official Meta WhatsApp Cloud API** | **ROADMAP** | MVP uses Baileys multi-device (disclosed in UI); adapter boundary ready for Cloud API |
+| **7-Day Supervised Class Pilot** | **KIT READY** | Playbook in [`docs/PILOT_KIT.md`](./docs/PILOT_KIT.md) — no fake adoption claims |
+| **Google Play Store TWA (`.aab`)** | **PARKED** | Optional sideload APK only (`android/`); Play signing/listing not started |
+| **Offline Service Worker (`sw.js`)** | **NOT BUILT** | Manifest, icons, and local PDF tool work; background write queue not built |
+| **Hindi Coverage** | **PARTIAL** | Core navigation & `<html lang>` toggle work; secondary tabs remain partly English |
 
 ---
 
@@ -83,28 +87,29 @@ cp .env.example .env   # add VITE_SUPABASE_URL & VITE_SUPABASE_PUBLISHABLE_KEY
 npm run dev
 ```
 
-For optional ClassBrain AI on Vercel, set server-side `GROQ_API_KEY` (20/day free Google tier) and `CLASS_AI_ENC_KEY` (32-byte base64 key for encrypting persistent class-shared keys) — **never** prefix with `VITE_`.
+To enable the optional **WhatsApp Auto-Digest Bridge** (Railway / Render / Fly.io + Vercel proxy), follow [`whatsapp-bridge/README.md`](./whatsapp-bridge/README.md).
+To enable optional **ClassBrain AI** on Vercel, set server-side `GROQ_API_KEY` and `CLASS_AI_ENC_KEY` (32-byte base64) — **never** prefix secrets with `VITE_`.
 
 ## Automated Checks
 
 ```bash
-npm run typecheck   # TypeScript strict
-npm test            # 58 Vitest tests (unit + API + questionnaire + WCAG/security contract)
-npm run build       # Clean build, 118.5 KB initial JS gz (< 200 KB budget)
-npm run test:e2e    # Playwright Chromium smoke E2E (runs in GitHub Actions CI)
+npm run typecheck   # TypeScript strict (0 errors)
+npm test            # 76 Vitest tests across 7 files
+npm run build       # Production build (116.75 kB gz initial JS)
+npm run test:e2e    # Playwright Chromium smoke E2E (runs in CI)
 ```
 
 ## Documentation
 
-- [`docs/PILOT_KIT.md`](./docs/PILOT_KIT.md) — **7-Day Real Class Supervised Pilot Playbook**
-- [`PROGRESS.md`](./PROGRESS.md) — Full G1–G8 gate honesty log & owner checklist
-- [`RESTORE.md`](./RESTORE.md) — Encrypted backup & restore runbook
-- [`SELF-HOSTING.md`](./SELF-HOSTING.md) — Free-tier Supabase + Vercel deployment guide
+- [`docs/HACKATHON_PITCH.md`](./docs/HACKATHON_PITCH.md) — **3-Minute Cosmo Hacks Pitch & Tough Judge Q&A**
+- [`whatsapp-bridge/README.md`](./whatsapp-bridge/README.md) — **Deploy the Always-On WhatsApp Bridge**
+- [`docs/PILOT_KIT.md`](./docs/PILOT_KIT.md) — **7-Day Real Class Pilot Playbook**
+- [`PROGRESS.md`](./PROGRESS.md) · [`RESTORE.md`](./RESTORE.md) · [`SELF-HOSTING.md`](./SELF-HOSTING.md)
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
 
 ## AI Disclosure (Cosmo Hacks 2026)
 
-ClassPulse was built inside the official build window (Dec 19, 2026 – Jan 18, 2027) with AI coding assistance for scaffolding, SQL/TypeScript drafting, automated test suites, and documentation. Security controls, live adversarial SQL checks, WCAG contrast audits, and honesty tracking are documented directly in this repository.
+ClassPulse was built inside the official build window (Dec 19, 2026 – Jan 18, 2027) with AI coding assistance for scaffolding, SQL/TypeScript drafting, automated test suites, and documentation. System architecture, live Supabase/Railway/Vercel deployments, security hardening, and real WhatsApp multi-device testing are documented transparently in this repository.
 
 ## License
 

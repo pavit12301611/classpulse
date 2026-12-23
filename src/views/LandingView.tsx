@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  Backpack,
   Check,
   Download,
   HeartHandshake,
@@ -97,14 +96,14 @@ export function LandingView({
     ['Sun', 20, 'var(--cp-success)'],
   ] as const;
 
-  // Cool-kid soft sculpted cloud-like bento boxes (unique radii per card!)
+  // Core sharp pillars — lead with the 3 unforgettable hooks + private safety
   const features = [
     {
-      title: 'Smart Bag Check',
-      body: 'Reads tomorrow’s periods and teacher swaps automatically. No forgotten books.',
-      icon: Backpack,
-      bg: 'var(--cp-clay-peach)',
-      badge: 'var(--cp-grad-brand)',
+      title: 'WhatsApp Auto-Digest',
+      body: 'Link via QR or 8-digit code. Auto-sends today’s single-day classes, homework, and join link every morning.',
+      icon: MessageCircle,
+      bg: 'var(--cp-clay-mint)',
+      badge: 'var(--cp-grad-mint)',
       radius: '34px 20px 30px 24px',
       tag: 'AUTO',
     },
@@ -112,28 +111,28 @@ export function LandingView({
       title: 'Absent Catch-Up',
       body: 'Missed a day? Pull every note, task, and deadline you missed in one tap.',
       icon: HeartHandshake,
-      bg: 'var(--cp-clay-mint)',
-      badge: 'var(--cp-grad-mint)',
+      bg: 'var(--cp-clay-peach)',
+      badge: 'var(--cp-grad-brand)',
       radius: '20px 34px 24px 30px',
       tag: '1-TAP',
     },
     {
-      title: 'Class Doubt Box',
-      body: 'Ask without awkwardness — hidden from classmates, moderated by your teacher.',
-      icon: MessageCircle,
-      bg: 'var(--cp-clay-lav)',
-      badge: 'var(--cp-grad-lav)',
-      radius: '30px 22px 34px 18px',
-      tag: 'SAFE',
-    },
-    {
-      title: 'Squad Task Board',
-      body: 'Clean To do, Doing, and Done capsules so group projects stay balanced.',
+      title: 'PDF → Instant Quiz',
+      body: 'Turn any chapter PDF into MCQs & flashcards in browser memory — zero raw uploads.',
       icon: Sparkles,
       bg: 'var(--cp-clay-sky)',
       badge: 'var(--cp-grad-sky)',
+      radius: '30px 22px 34px 18px',
+      tag: 'LOCAL',
+    },
+    {
+      title: 'Safe Doubt Box',
+      body: 'Ask without awkwardness — hidden from peers, moderated by your teacher, zero DMs.',
+      icon: ShieldCheck,
+      bg: 'var(--cp-clay-lav)',
+      badge: 'var(--cp-grad-lav)',
       radius: '22px 30px 18px 34px',
-      tag: 'SYNC',
+      tag: 'SAFE',
     },
   ];
 
@@ -242,14 +241,14 @@ export function LandingView({
           >
             <div>
               <span className="cp-pill mb-4 sm:mb-5">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Built for school life
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> Built for real class groups
               </span>
               <h1 className="text-[clamp(1.95rem,7vw,3.15rem)] font-black leading-[1.08] tracking-tight">
-                Your whole class,{' '}
-                <span className="cp-text-gradient">finally in sync.</span>
+                One timetable.{' '}
+                <span className="cp-text-gradient">Auto-sent on WhatsApp.</span>
               </h1>
               <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed sm:mt-4 sm:text-lg" style={{ color: 'var(--cp-muted)' }}>
-                One short code unlocks live timetable swaps, bag checklists, missed-day catch-up, group tasks, and a calm doubt box — no chaotic group chats.
+                Link your class WhatsApp once to auto-send today&apos;s single-day digest with a direct join link — plus 1-tap Absent Catch-Up and instant PDF quizzes. No signup wall.
               </p>
             </div>
 
