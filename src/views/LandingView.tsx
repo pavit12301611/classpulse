@@ -22,6 +22,8 @@ const APK_DOWNLOAD_URL = 'https://github.com/pavit12301611/classpulse/releases/l
 export function LandingView({
   savedProfiles,
   userEmail,
+  isAdmin = false,
+  onOpenAdmin,
   authBanner,
   onDismissAuthBanner,
   myClasses,
@@ -44,6 +46,8 @@ export function LandingView({
 }: {
   savedProfiles: SavedProfile[];
   userEmail: string | null;
+  isAdmin?: boolean;
+  onOpenAdmin?: () => void;
   authBanner?: string | null;
   onDismissAuthBanner?: () => void;
   myClasses: ClassRecord[];
@@ -182,6 +186,19 @@ export function LandingView({
             >
               {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
+            {isAdmin && onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="cp-btn min-h-[34px] gap-1 px-2.5 text-xs font-extrabold text-white sm:min-h-[38px] sm:px-3"
+                style={{ background: 'var(--cp-grad-brand)' }}
+                aria-label="Open owner admin panel"
+                title="Admin Panel"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Admin</span>
+              </button>
+            )}
             {userEmail ? (
               <button
                 type="button"

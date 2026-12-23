@@ -8,6 +8,8 @@ export function AccountModal({
   userId,
   userEmail,
   authProvider,
+  isAdmin = false,
+  onOpenAdmin,
   myClasses,
   savedProfiles,
   onOpenAuth,
@@ -21,6 +23,8 @@ export function AccountModal({
   userId: string | null;
   userEmail: string | null;
   authProvider: string | null;
+  isAdmin?: boolean;
+  onOpenAdmin?: () => void;
   myClasses: ClassRecord[];
   savedProfiles: SavedProfile[];
   onOpenAuth: () => void;
@@ -102,6 +106,22 @@ export function AccountModal({
           >
             <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
             Sign in with Google or Email
+          </button>
+        )}
+
+        {/* Owner-Only Admin Entry (hidden for every other user) */}
+        {isAdmin && onOpenAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenAdmin();
+            }}
+            className="cp-btn w-full justify-center text-white"
+            style={{ background: 'var(--cp-grad-brand)' }}
+          >
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Open Secret Admin Panel
           </button>
         )}
 
