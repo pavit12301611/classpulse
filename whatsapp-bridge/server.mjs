@@ -17,18 +17,23 @@ import QRCode from 'qrcode';
 
 const PORT = Number(process.env.PORT || 8080);
 const BRIDGE_SECRET = (process.env.WA_BRIDGE_SECRET || '').trim();
+const HAS_VALID_SECRET = BRIDGE_SECRET.length >= 16;
 const SESSIONS_DIR = process.env.SESSIONS_DIR || path.join(process.cwd(), 'sessions');
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
 const SUPABASE_SERVICE_ROLE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+const HAS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
 const APP_ORIGIN = (process.env.APP_ORIGIN || 'https://classpulse-blond.vercel.app').trim().replace(/\/+$/, '');
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-if (!BRIDGE_SECRET || BRIDGE_SECRET.length < 16) {
-  console.error('[wa-bridge] FATAL: WA_BRIDGE_SECRET must be set (min 16 chars).');
-  process.exit(1);
+if (!HAS_VALID_SECRET) {
+  console.warn('[wa-bridge] WARN: WA_BRIDGE_SECRET is not set (min 16 chars). /v1/* endpoints will return 503 until set.');
 }
-fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+try {
+  fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+} catch (err) {
+  console.warn('[wa-bridge] WARN: could not create SESSIONS_DIR:', err?.message || err);
+}
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'warn' });
 
@@ -372,10 +377,15 @@ async function runSchedulerTick() {
   }
 }
 
-// Restore previously linked sessions on startup
-for (const entry of fs.readdirSync(SESSIONS_DIR)) {
-  if (UUID_RE.test(entry) && fs.existsSync(path.join(SESSIONS_DIR, entry, 'creds.json'))) {
-    void ensureSession(entry);
+function restoreSavedSessions() {
+  try {
+    for (const entry of fs.readdirSync(SESSIONS_DIR)) {
+      if (UUID_RE.test(entry) && fs.existsSync(path.join(SESSIONS_DIR, entry, 'creds.json'))) {
+        void ensureSession(entry);
+      }
+    }
+  } catch (err) {
+    console.warn('[wa-bridge] WARN: could not scan SESSIONS_DIR:', err?.message || err);
   }
 }
 
@@ -400,12 +410,28 @@ async function readJsonBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  if (req.url === '/healthz') {
-    return sendJson(res, 200, { ok: true, activeSessions: sessions.size });
+  const pathname = new URL(req.url || '/', 'http://localhost').pathname;
+
+  if ((pathname === '/' || pathname === '/healthz') && (req.method === 'GET' || req.method === 'HEAD')) {
+    const payload = {
+      ok: true,
+      configured: HAS_VALID_SECRET,
+      supabaseConfigured: HAS_SUPABASE,
+      activeSessions: sessions.size,
+    };
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      return res.end();
+    }
+    return sendJson(res, 200, payload);
   }
 
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
+  }
+
+  if (!HAS_VALID_SECRET) {
+    return sendJson(res, 503, { error: 'Bridge worker is missing WA_BRIDGE_SECRET (min 16 chars).' });
   }
 
   if (!timingSafeMatch(req.headers['x-bridge-secret'], BRIDGE_SECRET)) {
@@ -425,18 +451,18 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    if (req.url === '/v1/session/status') {
+    if (pathname === '/v1/session/status') {
       return sendJson(res, 200, publicStatus(classId));
     }
 
-    if (req.url === '/v1/session/connect') {
+    if (pathname === '/v1/session/connect') {
       await ensureSession(classId, { mode: body.mode, phone: body.phone });
       // Wait briefly for QR/pairing code to populate
       await new Promise((r) => setTimeout(r, body.mode === 'pairing' ? 2600 : 1800));
       return sendJson(res, 200, publicStatus(classId));
     }
 
-    if (req.url === '/v1/session/chats') {
+    if (pathname === '/v1/session/chats') {
       const s = sessions.get(classId);
       if (!s || s.state !== 'connected' || !s.sock) {
         return sendJson(res, 409, { error: 'WhatsApp is not linked yet.' });
@@ -459,7 +485,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { groups, contacts });
     }
 
-    if (req.url === '/v1/session/send') {
+    if (pathname === '/v1/session/send') {
       const s = sessions.get(classId);
       if (!s || s.state !== 'connected' || !s.sock) {
         return sendJson(res, 409, { error: 'WhatsApp is not linked yet.' });
@@ -475,7 +501,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, sentDate: dateStr });
     }
 
-    if (req.url === '/v1/session/disconnect') {
+    if (pathname === '/v1/session/disconnect') {
       const s = sessions.get(classId);
       if (s?.sock) {
         try {
@@ -506,5 +532,6 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[wa-bridge] Listening on 0.0.0.0:${PORT}`);
+  console.log(`[wa-bridge] Listening on 0.0.0.0:${PORT} (secret=${HAS_VALID_SECRET ? 'ok' : 'missing'}, supabase=${HAS_SUPABASE ? 'ok' : 'missing'})`);
+  restoreSavedSessions();
 });
