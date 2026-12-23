@@ -8,16 +8,28 @@ import {
   Flag,
   HeartHandshake,
   Megaphone,
+  MessageCircle,
   MessagesSquare,
   Search,
+  Send,
   Share2,
   Sparkles,
   Volume2,
   VolumeX,
   Wind,
 } from 'lucide-react';
-import { useState } from 'react';
-import { buildDigestText, buildWhatsAppShareUrl, shareOrCopyText } from '../../lib/code';
+import { useEffect, useState } from 'react';
+import { buildDigestText, shareOrCopyText } from '../../lib/code';
+import {
+  buildClassJoinUrl,
+  buildWhatsAppDirectUrl,
+  filterItemsForSingleDate,
+  getDefaultRecipient,
+  loadDailyDigestConfig,
+  markDailyDigestSent,
+  shouldShowDailyDigestPrompt,
+  type DailyDigestConfig,
+} from '../../lib/whatsappDigest';
 import { useI18n } from '../../lib/i18n';
 import { buildSevenDayCrunch } from '../../lib/studentTools';
 import {
@@ -39,6 +51,7 @@ export function HomeTab({
   snapshot,
   clock,
   canEdit,
+  joinCode,
   onOpenTimetable,
   onOpenRadar,
   onOpenNotes,
@@ -57,6 +70,7 @@ export function HomeTab({
   snapshot: ClassSnapshot;
   clock: ServerClock;
   canEdit: boolean;
+  joinCode?: string | null;
   onOpenTimetable: () => void;
   onOpenRadar: () => void;
   onOpenNotes: () => void;
@@ -96,9 +110,69 @@ export function HomeTab({
 
   const minsLeft = nowNext.now ? Math.max(0, parseTimeToMinutes(nowNext.now.end_time) - nowMinutes) : null;
 
-  const tomorrowMs = nowMs + 86_400_000;
-  const tomorrowStr = getIstDateString(tomorrowMs);
-  const tomorrowSched = resolveDaySchedule(tomorrowStr, getIstWeekday(tomorrowMs), snapshot.periods, snapshot.overrides);
+  const classId = snapshot.classRecord.id;
+  const [digestCfg, setDigestCfg] = useState<DailyDigestConfig>(() => loadDailyDigestConfig(classId));
+
+  useEffect(() => {
+    setDigestCfg(loadDailyDigestConfig(classId));
+  }, [classId]);
+
+  const effectiveJoinCode = snapshot.classRecord.is_showcase ? '10-DEMO' : (joinCode ?? null);
+  const classJoinUrl = buildClassJoinUrl(
+    typeof window !== 'undefined' ? window.location.origin : 'https://classpulse-blond.vercel.app',
+    classId,
+    effectiveJoinCode,
+    Boolean(snapshot.classRecord.is_showcase),
+  );
+  const dueTodayOnly = filterItemsForSingleDate(snapshot.assignments, todayStr);
+  const eventsTodayOnly = digestCfg.includeEvents
+    ? snapshot.events.filter((ev) => ev.occurs_on === todayStr)
+    : [];
+  const todayDigestText = buildDigestText({
+    className: snapshot.classRecord.name,
+    dateLabel: formatIstDateLabel(todayStr),
+    wholeDayOverride: todaySchedule.wholeDayOverride
+      ? {
+          kind: todaySchedule.wholeDayOverride.kind as 'holiday' | 'exam',
+          subject: todaySchedule.wholeDayOverride.subject,
+        }
+      : null,
+    periods: todaySchedule.periods.map((p) => ({
+      start: formatTimeShort(p.start_time),
+      subject: p.subject,
+      room: p.room,
+      note: p.overrideKind ? p.overrideKind.toUpperCase() : null,
+    })),
+    dueTomorrow: dueTodayOnly.map((a) => ({ subject: a.subject, title: a.title })),
+    dueLabel: 'Due today',
+    emptyDueText: 'No homework due today 🎉',
+    events: eventsTodayOnly.map((ev) => ({ title: ev.title, kind: ev.kind })),
+    notices: (digestCfg.includePinnedNotices ? pinnedNotices : []).map((n) => ({
+      title: n.title,
+      pinned: n.pinned,
+    })),
+    joinUrl: classJoinUrl,
+    joinCode: effectiveJoinCode,
+  });
+
+  const defaultWaRecipient = getDefaultRecipient(digestCfg);
+  const showDailyReminder = canEdit && shouldShowDailyDigestPrompt(digestCfg, nowMs);
+
+  // Fire one gentle browser notification if already granted and due right now
+  useEffect(() => {
+    if (!showDailyReminder || typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    const notifKey = `cp.v1.digestNotif.${classId}.${todayStr}`;
+    try {
+      if (window.sessionStorage.getItem(notifKey)) return;
+      window.sessionStorage.setItem(notifKey, '1');
+      new Notification(`${snapshot.classRecord.name} — Today's Digest Ready`, {
+        body: `Tap to send today's single-day digest${defaultWaRecipient ? ` to ${defaultWaRecipient.label}` : ''} on WhatsApp.`,
+      });
+    } catch {
+      // Ignore notification errors in restricted contexts
+    }
+  }, [showDailyReminder, classId, todayStr, snapshot.classRecord.name, defaultWaRecipient]);
 
   const speakNotice = (id: string, text: string) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -119,32 +193,63 @@ export function HomeTab({
   };
 
   const shareTodayDigest = async () => {
-    const text = buildDigestText({
-      className: snapshot.classRecord.name,
-      dateLabel: formatIstDateLabel(tomorrowStr),
-      wholeDayOverride: tomorrowSched.wholeDayOverride
-        ? {
-            kind: tomorrowSched.wholeDayOverride.kind as 'holiday' | 'exam',
-            subject: tomorrowSched.wholeDayOverride.subject,
-          }
-        : null,
-      periods: tomorrowSched.periods.map((p) => ({
-        start: formatTimeShort(p.start_time),
-        subject: p.subject,
-        room: p.room,
-        note: p.overrideKind ? p.overrideKind.toUpperCase() : null,
-      })),
-      dueTomorrow: urgent.map((r) => ({ subject: r.assignment.subject, title: r.assignment.title })),
-      notices: snapshot.notices.slice(0, 3).map((n) => ({ title: n.title, pinned: n.pinned })),
-      joinUrl: window.location.origin,
-    });
-    const res = await shareOrCopyText(text, `${snapshot.classRecord.name} Digest`);
-    if (res === 'copied') onToast('Digest copied — paste into WhatsApp!');
-    else if (res === 'failed') window.open(buildWhatsAppShareUrl(text), '_blank', 'noopener,noreferrer');
+    const res = await shareOrCopyText(todayDigestText, `${snapshot.classRecord.name} — Today's Digest`);
+    if (res === 'copied') onToast("Today's digest copied — paste into WhatsApp!");
+    else if (res === 'failed') {
+      window.open(buildWhatsAppDirectUrl(todayDigestText, defaultWaRecipient), '_blank', 'noopener,noreferrer');
+    }
   };
 
   return (
     <div className="cp-screen-in space-y-5">
+      {/* Creator Daily WhatsApp Digest Ready Prompt */}
+      {showDailyReminder && (
+        <section
+          className="cp-card flex flex-wrap items-center justify-between gap-3 border p-3.5 sm:p-4"
+          style={{
+            borderColor: 'color-mix(in srgb, var(--cp-success) 45%, var(--cp-border))',
+            background: 'var(--cp-success-soft)',
+          }}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <MessageCircle className="h-5 w-5 shrink-0" style={{ color: 'var(--cp-success)' }} aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="text-xs font-black" style={{ color: 'var(--cp-success)' }}>
+                Today&apos;s WhatsApp Digest is ready ({digestCfg.sendTime} IST)
+              </p>
+              <p className="truncate text-[11px]" style={{ color: 'var(--cp-ink)' }}>
+                {defaultWaRecipient ? `Target: ${defaultWaRecipient.label}` : 'Pick your group in WhatsApp'} · {todaySchedule.periods.length} periods · {dueTodayOnly.length} due today
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <a
+              href={buildWhatsAppDirectUrl(todayDigestText, defaultWaRecipient)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setDigestCfg(markDailyDigestSent(classId, todayStr))}
+              className="cp-btn cp-btn-primary min-h-[34px] gap-1 px-3 text-xs"
+            >
+              <Send className="h-3.5 w-3.5" aria-hidden="true" /> Send
+            </a>
+            <button
+              type="button"
+              onClick={() => setDigestCfg(markDailyDigestSent(classId, todayStr))}
+              className="cp-btn cp-btn-secondary min-h-[34px] px-2.5 text-xs"
+            >
+              Done
+            </button>
+            <button
+              type="button"
+              onClick={onOpenDigest}
+              className="cp-btn cp-btn-secondary min-h-[34px] px-2.5 text-xs"
+            >
+              Setup
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Top Bento Row: Live Now/Next + Homework Completion Ring */}
       <div className="grid gap-3.5 sm:grid-cols-12">
         <section className="cp-card-elevated p-4 sm:col-span-8 sm:p-5" style={{ borderLeft: '4px solid var(--cp-copper)' }}>
@@ -459,18 +564,18 @@ export function HomeTab({
         )}
       </section>
 
-      {/* Tomorrow Digest shortcut */}
+      {/* Today's Single-Day Digest shortcut */}
       <section className="cp-card flex flex-wrap items-center justify-between gap-3 p-4" style={{ background: 'var(--cp-grad-soft)' }}>
         <div>
-          <h2 className="text-sm font-bold">Tomorrow&apos;s Digest</h2>
+          <h2 className="text-sm font-bold">Today&apos;s Digest</h2>
           <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
-            {tomorrowSched.wholeDayOverride
-              ? `[${tomorrowSched.wholeDayOverride.kind.toUpperCase()}] ${tomorrowSched.wholeDayOverride.subject}`
-              : `${tomorrowSched.periods.length} periods · ${urgent.length} urgent items`}
+            {todaySchedule.wholeDayOverride
+              ? `[${todaySchedule.wholeDayOverride.kind.toUpperCase()}] ${todaySchedule.wholeDayOverride.subject}`
+              : `${todaySchedule.periods.length} periods · ${dueTodayOnly.length} due today`}
           </p>
         </div>
         <button type="button" onClick={onOpenDigest} className="cp-btn cp-btn-secondary min-h-[38px] px-3 text-xs">
-          <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Preview &amp; share
+          <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Preview &amp; WhatsApp
         </button>
       </section>
 
