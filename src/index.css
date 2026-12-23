@@ -191,6 +191,30 @@
 html[data-text-scale="112"] { --cp-text-scale: 1.12; }
 html[data-text-scale="125"] { --cp-text-scale: 1.25; }
 
+/* Dyslexia & ADHD Reading Comfort mode (user-toggleable, localStorage-persisted) */
+html[data-reading-comfort="true"] body {
+  line-height: 1.72;
+  letter-spacing: 0.03em;
+  word-spacing: 0.09em;
+}
+html[data-reading-comfort="true"] p,
+html[data-reading-comfort="true"] li,
+html[data-reading-comfort="true"] pre {
+  line-height: 1.72;
+  letter-spacing: 0.025em;
+  word-spacing: 0.08em;
+}
+
+/* Reduced Motion toggle for ADHD/sensory-sensitive students */
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 @layer base {
   html {
     font-family: var(--cp-font-sans);

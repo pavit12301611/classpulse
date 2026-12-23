@@ -52,6 +52,10 @@ export function SettingsTab({
   onSetTheme,
   textScale,
   onSetTextScale,
+  readingComfort,
+  onSetReadingComfort,
+  reduceMotion,
+  onSetReduceMotion,
   dataSaverOverride,
   onSetDataSaverOverride,
   savedProfiles,
@@ -75,6 +79,10 @@ export function SettingsTab({
   onSetTheme: (t: ThemeMode) => void;
   textScale: '100' | '112' | '125';
   onSetTextScale: (s: '100' | '112' | '125') => void;
+  readingComfort: boolean;
+  onSetReadingComfort: (v: boolean) => void;
+  reduceMotion: boolean;
+  onSetReduceMotion: (v: boolean) => void;
   dataSaverOverride: 'auto' | 'on' | 'off';
   onSetDataSaverOverride: (v: 'auto' | 'on' | 'off') => void;
   savedProfiles: SavedProfile[];
@@ -534,6 +542,45 @@ export function SettingsTab({
               <option value="off">OFF</option>
             </select>
           </div>
+        </div>
+
+        <div className="grid gap-2 pt-1 text-xs sm:grid-cols-2">
+          <label
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3 py-2.5"
+            style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface-alt)' }}
+          >
+            <span>
+              <strong className="block">Reading Comfort</strong>
+              <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>
+                Wider spacing (dyslexia / ADHD friendly)
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={readingComfort}
+              onChange={(e) => onSetReadingComfort(e.target.checked)}
+              className="h-4 w-4 shrink-0"
+              aria-label="Toggle Reading Comfort spacing"
+            />
+          </label>
+          <label
+            className="flex cursor-pointer items-center justify-between gap-2 rounded-2xl border px-3 py-2.5"
+            style={{ borderColor: 'var(--cp-border)', background: 'var(--cp-surface-alt)' }}
+          >
+            <span>
+              <strong className="block">Reduce Motion</strong>
+              <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>
+                Calmer transitions &amp; fewer distractions
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={reduceMotion}
+              onChange={(e) => onSetReduceMotion(e.target.checked)}
+              className="h-4 w-4 shrink-0"
+              aria-label="Toggle Reduce Motion"
+            />
+          </label>
         </div>
       </section>
 

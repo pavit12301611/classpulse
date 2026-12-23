@@ -5,6 +5,7 @@ import { getSupabase } from '../../lib/supabase';
 import { getIstDateString, getTrustedNowMs, type ServerClock } from '../../lib/time';
 import type { ClassSnapshot } from '../../types';
 import { ClassChatPanel } from './ClassChatPanel';
+import { WellbeingSupportCard } from './WellbeingSupportCard';
 
 type TaskStatus = 'todo' | 'doing' | 'done';
 
@@ -577,6 +578,8 @@ export function GroupDoubtsTab({
           </div>
         </div>
       )}
+
+      <WellbeingSupportCard compact />
     </div>
   );
 }
