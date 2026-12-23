@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { safeGetLocal, safeSetLocal } from '../../lib/storage';
 import { getIstDateString } from '../../lib/time';
 import type { ClassSnapshot } from '../../types';
+import { WellbeingSupportCard } from './WellbeingSupportCard';
 
 const PRESETS = [
   { id: 'gentle10', label: 'Just 10m', minutes: 10 },
@@ -420,6 +421,8 @@ export function FocusTab({
           </button>
         </div>
       </section>
+
+      <WellbeingSupportCard />
     </div>
   );
 }

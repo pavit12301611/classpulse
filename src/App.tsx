@@ -246,6 +246,8 @@ export function App() {
     const v = safeGetLocal('cp_text_scale');
     return v === '112' || v === '125' ? v : '100';
   });
+  const [readingComfort, setReadingComfort] = useState<boolean>(() => safeGetLocal('cp_reading_comfort') === 'true');
+  const [reduceMotion, setReduceMotion] = useState<boolean>(() => safeGetLocal('cp_reduce_motion') === 'true');
   const [dataSaverPref, setDataSaverPref] = useState<'auto' | 'on' | 'off'>(() => {
     const v = safeGetLocal('cp_data_saver');
     return v === 'on' || v === 'off' ? v : 'auto';
@@ -293,6 +295,18 @@ export function App() {
     document.documentElement.setAttribute('data-text-scale', textScale);
     safeSetLocal('cp_text_scale', textScale);
   }, [textScale]);
+
+  useEffect(() => {
+    if (readingComfort) document.documentElement.setAttribute('data-reading-comfort', 'true');
+    else document.documentElement.removeAttribute('data-reading-comfort');
+    safeSetLocal('cp_reading_comfort', readingComfort ? 'true' : 'false');
+  }, [readingComfort]);
+
+  useEffect(() => {
+    if (reduceMotion) document.documentElement.setAttribute('data-reduce-motion', 'true');
+    else document.documentElement.removeAttribute('data-reduce-motion');
+    safeSetLocal('cp_reduce_motion', reduceMotion ? 'true' : 'false');
+  }, [reduceMotion]);
 
   // Verify owner status server-side ONLY when the signed-in email matches the owner email.
   // Non-owners never trigger an admin RPC and always stay false.
@@ -1448,6 +1462,10 @@ export function App() {
                   onSetTheme={setTheme}
                   textScale={textScale}
                   onSetTextScale={setTextScale}
+                  readingComfort={readingComfort}
+                  onSetReadingComfort={setReadingComfort}
+                  reduceMotion={reduceMotion}
+                  onSetReduceMotion={setReduceMotion}
                   dataSaverOverride={dataSaverPref}
                   onSetDataSaverOverride={setDataSaverPref}
                   savedProfiles={savedProfiles}
