@@ -335,13 +335,17 @@ async function buildSingleDayDigestForClass(schedule) {
   const { dateStr, weekday, dateLabel } = getIstParts();
 
   const cid = encodeURIComponent(classId);
+  const dueStartIso = new Date(`${dateStr}T00:00:00+05:30`).toISOString();
+  const dueEndIso = new Date(`${dateStr}T23:59:59+05:30`).toISOString();
   const [classes, periods, overrides, assignments, events, notices] = await Promise.all([
     sbRest(`classes?id=eq.${cid}&select=id,name,code`),
-    sbRest(`timetable_periods?class_id=eq.${cid}&weekday=eq.${weekday}&order=start_time.asc`),
-    sbRest(`day_overrides?class_id=eq.${cid}&date=eq.${dateStr}&order=period_index.asc`),
-    sbRest(`assignments?class_id=eq.${cid}&select=subject,title,due_at&order=due_at.asc`),
+    sbRest(`timetable_periods?class_id=eq.${cid}&weekday=eq.${weekday}&order=start_time.asc&limit=20`),
+    sbRest(`day_overrides?class_id=eq.${cid}&date=eq.${dateStr}&order=period_index.asc&limit=20`),
+    sbRest(
+      `assignments?class_id=eq.${cid}&due_at=gte.${encodeURIComponent(dueStartIso)}&due_at=lte.${encodeURIComponent(dueEndIso)}&select=subject,title,due_at&order=due_at.asc&limit=50`,
+    ),
     schedule.include_events
-      ? sbRest(`events?class_id=eq.${cid}&occurs_on=eq.${dateStr}&select=title,kind`)
+      ? sbRest(`events?class_id=eq.${cid}&occurs_on=eq.${dateStr}&select=title,kind&limit=20`)
       : Promise.resolve([]),
     schedule.include_pinned_notices
       ? sbRest(`notices?class_id=eq.${cid}&pinned=eq.true&select=title,pinned&limit=3`)

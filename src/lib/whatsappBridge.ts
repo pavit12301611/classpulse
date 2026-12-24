@@ -103,12 +103,15 @@ export function disconnectWaBridge(classId: string): Promise<{ ok: boolean; stat
   return callBridge({ action: 'disconnect', classId });
 }
 
+const WA_SCHED_COLS =
+  'class_id,enabled,send_time,target_jid,target_name,target_kind,include_events,include_pinned_notices,linked_phone,linked_name,last_sent_date,last_error,updated_at';
+
 export async function fetchWaSchedule(classId: string): Promise<WaScheduleRecord | null> {
   const sb = getSupabase();
   if (!sb) return null;
   const { data, error } = await sb
     .from('class_whatsapp_schedules')
-    .select('*')
+    .select(WA_SCHED_COLS)
     .eq('class_id', classId)
     .maybeSingle();
   if (error || !data) return null;
@@ -131,7 +134,7 @@ export async function upsertWaSchedule(
   const { data, error } = await sb
     .from('class_whatsapp_schedules')
     .upsert(row, { onConflict: 'class_id' })
-    .select('*')
+    .select(WA_SCHED_COLS)
     .single();
   if (error) throw new Error(error.message);
   return data as WaScheduleRecord;
