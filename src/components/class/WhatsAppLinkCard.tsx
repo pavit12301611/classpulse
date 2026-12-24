@@ -171,6 +171,8 @@ export function WhatsAppLinkCard({
   };
 
   const handleSaveSchedule = async (nextEnabled: boolean, nextTime: string) => {
+    const prevEnabled = autoEnabled;
+    const prevTime = sendTime;
     setAutoEnabled(nextEnabled);
     setSendTime(nextTime);
     setBusy('save');
@@ -189,7 +191,9 @@ export function WhatsAppLinkCard({
       setSchedule(saved);
       onToast(nextEnabled ? `Auto-send ON · daily at ${nextTime} IST` : 'Auto-send paused');
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Could not save schedule.');
+      setAutoEnabled(prevEnabled);
+      setSendTime(prevTime);
+      onToast(err instanceof Error ? err.message : 'Could not save schedule. Reverted.');
     } finally {
       setBusy(null);
     }
