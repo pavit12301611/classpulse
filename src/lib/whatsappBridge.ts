@@ -53,6 +53,10 @@ async function getAccessToken(): Promise<string> {
 
 async function callBridge<T>(body: Record<string, unknown>): Promise<T> {
   const token = await getAccessToken();
+  const signal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(20_000)
+      : undefined;
   const res = await fetch('/api/wa-bridge', {
     method: 'POST',
     headers: {
@@ -60,6 +64,7 @@ async function callBridge<T>(body: Record<string, unknown>): Promise<T> {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
+    signal,
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {

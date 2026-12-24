@@ -372,6 +372,10 @@ export default function ClassBrainModal({
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        signal:
+          typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? AbortSignal.timeout(12_000)
+            : undefined,
         body: JSON.stringify({
           action: 'list_models',
           mode: useByok ? 'byok' : 'platform',
@@ -613,6 +617,10 @@ export default function ClassBrainModal({
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        signal:
+          typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? AbortSignal.timeout(50_000)
+            : undefined,
         body: JSON.stringify({
           action: 'ask',
           task,

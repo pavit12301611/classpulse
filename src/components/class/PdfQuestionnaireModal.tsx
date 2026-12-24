@@ -212,12 +212,17 @@ export function PdfQuestionnaireModal({
       .filter(Boolean)
       .join('\n');
 
+    const signal =
+      typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(50_000)
+        : undefined;
     const res = await fetch('/api/ai', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
+      signal,
       body: JSON.stringify({
         action: 'ask',
         task: 'generate_questionnaire',
