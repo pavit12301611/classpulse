@@ -26,13 +26,38 @@ const APP_ORIGIN = (process.env.APP_ORIGIN || 'https://classpulse-blond.vercel.a
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function maskPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length > 4 ? `***${digits.slice(-4)}` : '***';
+}
+
+function maskJid(jid) {
+  const str = String(jid || '');
+  const [local = '', domain = ''] = str.split('@');
+  const tail = local.length > 4 ? `***${local.slice(-4)}` : '***';
+  return domain ? `${tail}@${domain}` : tail;
+}
+
+function logEvent(level, event, meta = {}) {
+  const entry = JSON.stringify({
+    ts: new Date().toISOString(),
+    level,
+    service: 'wa-bridge',
+    event,
+    ...meta,
+  });
+  if (level === 'error') console.error(entry);
+  else if (level === 'warn') console.warn(entry);
+  else console.log(entry);
+}
+
 if (!HAS_VALID_SECRET) {
-  console.warn('[wa-bridge] WARN: WA_BRIDGE_SECRET is not set (min 16 chars). /v1/* endpoints will return 503 until set.');
+  logEvent('warn', 'missing_bridge_secret', { minLength: 16 });
 }
 try {
   fs.mkdirSync(SESSIONS_DIR, { recursive: true });
 } catch (err) {
-  console.warn('[wa-bridge] WARN: could not create SESSIONS_DIR:', err?.message || err);
+  logEvent('warn', 'sessions_dir_create_failed', { err: String(err?.message || err) });
 }
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'warn' });
@@ -151,7 +176,7 @@ async function updateScheduleRow(classId, patch) {
       body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
     });
   } catch (err) {
-    console.warn(`[wa-bridge] Failed updating schedule for ${classId}:`, err.message);
+    logEvent('warn', 'schedule_update_failed', { classId, err: err?.message || 'unknown' });
   }
 }
 
@@ -258,7 +283,7 @@ async function ensureSession(classId, opts = {}) {
         linked_name: rec.linkedName,
         last_error: null,
       });
-      console.log(`[wa-bridge] Connected class ${classId} (+${rec.linkedPhone})`);
+      logEvent('info', 'session_connected', { classId, phone: maskPhone(rec.linkedPhone) });
     }
 
     if (connection === 'close') {
@@ -394,7 +419,7 @@ async function runSchedulerTick() {
       `class_whatsapp_schedules?enabled=eq.true&target_jid=not.is.null&select=*`,
     );
   } catch (err) {
-    console.warn('[wa-bridge] scheduler query error:', err.message);
+    logEvent('warn', 'scheduler_query_failed', { err: err?.message || 'unknown' });
     return;
   }
 
@@ -411,7 +436,7 @@ async function runSchedulerTick() {
         last_sent_date: dateStr,
         last_error: null,
       });
-      console.log(`[wa-bridge] Auto-sent single-day digest for ${row.class_id} -> ${row.target_jid}`);
+      logEvent('info', 'digest_auto_sent', { classId: row.class_id, target: maskJid(row.target_jid) });
     } catch (err) {
       await updateScheduleRow(row.class_id, {
         last_error: String(err?.message || 'Auto-send failed').slice(0, 350),
@@ -428,7 +453,7 @@ function restoreSavedSessions() {
       }
     }
   } catch (err) {
-    console.warn('[wa-bridge] WARN: could not scan SESSIONS_DIR:', err?.message || err);
+    logEvent('warn', 'sessions_dir_scan_failed', { err: String(err?.message || err) });
   }
 }
 
@@ -586,6 +611,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[wa-bridge] Listening on 0.0.0.0:${PORT} (secret=${HAS_VALID_SECRET ? 'ok' : 'missing'}, supabase=${HAS_SUPABASE ? 'ok' : 'missing'})`);
+  logEvent('info', 'server_listening', {
+    port: PORT,
+    secretConfigured: HAS_VALID_SECRET,
+    supabaseConfigured: HAS_SUPABASE,
+  });
   restoreSavedSessions();
 });

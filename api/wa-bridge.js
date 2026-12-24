@@ -144,12 +144,30 @@ export default async function handler(req, res) {
     disconnect: '/v1/session/disconnect',
   };
 
+  const reqId = typeof crypto?.randomUUID === 'function' ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  const startedAt = Date.now();
+  const logProxy = (level, event, extra = {}) => {
+    const line = JSON.stringify({
+      ts: new Date().toISOString(),
+      level,
+      service: 'api-wa-bridge',
+      reqId,
+      event,
+      action,
+      durationMs: Date.now() - startedAt,
+      ...extra,
+    });
+    if (level === 'error') console.error(line);
+    else console.warn(line);
+  };
+
   try {
     const upstream = await fetch(`${bridge.baseUrl}${endpointMap[action]}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-bridge-secret': bridge.secret,
+        'x-request-id': reqId,
       },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15_000),
@@ -157,6 +175,7 @@ export default async function handler(req, res) {
 
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
+      logProxy('warn', 'upstream_error', { status: upstream.status });
       return res.status(upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502).json({
         configured: true,
         error: typeof data?.error === 'string' ? data.error : 'WhatsApp bridge request failed.',
@@ -164,6 +183,7 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ configured: true, ...data });
   } catch (err) {
+    logProxy('error', 'upstream_unreachable', { code: err?.name || 'Error' });
     return res.status(502).json({
       configured: true,
       state: 'error',
