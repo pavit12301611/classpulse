@@ -156,7 +156,7 @@ export function LandingView({
         >
           <div className="flex min-w-0 items-center gap-2">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center sm:h-9 sm:w-9">
-              <img src="/logo-mark.png" alt="" className="h-8 w-8 object-contain drop-shadow-sm sm:h-9 sm:w-9" />
+              <img src="/logo-mark.webp" alt="" width={36} height={36} decoding="async" className="h-8 w-8 object-contain drop-shadow-sm sm:h-9 sm:w-9" />
             </span>
             <span className="truncate text-[15px] font-black tracking-tight sm:text-base">ClassPulse</span>
             {!isInsideApk && (

@@ -381,7 +381,7 @@ export function WhatsAppLinkCard({
 
           {status.qrDataUrl && linkMode === 'qr' && (
             <div className="flex flex-col items-center gap-2 rounded-2xl border p-4" style={{ borderColor: 'var(--cp-border)', background: '#fff' }}>
-              <img src={status.qrDataUrl} alt="WhatsApp Linked Devices QR code" className="h-56 w-56 rounded-lg object-contain" />
+              <img src={status.qrDataUrl} alt="WhatsApp Linked Devices QR code" width={224} height={224} decoding="async" className="h-56 w-56 rounded-lg object-contain" />
               <p className="text-center text-xs font-bold text-slate-700">
                 Open WhatsApp → <strong>Linked Devices → Link a Device</strong> and scan
               </p>
