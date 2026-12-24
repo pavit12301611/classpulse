@@ -40,6 +40,48 @@ const logger = pino({ level: process.env.LOG_LEVEL || 'warn' });
 /** @type {Map<string, { sock: any, state: string, qrDataUrl: string|null, pairingCode: string|null, linkedPhone: string|null, linkedName: string|null, lastError: string|null, contacts: Map<string, { jid: string, name: string }> }>} */
 const sessions = new Map();
 
+// Lightweight per-class rate limits to prevent WhatsApp bans & accidental spam bursts.
+const CONNECT_COOLDOWN_MS = 10_000;
+const SEND_COOLDOWN_MS = 30_000;
+const MAX_MANUAL_SENDS_PER_DAY = 5;
+/** @type {Map<string, number>} */
+const lastConnectMs = new Map();
+/** @type {Map<string, number>} */
+const lastSendMs = new Map();
+/** @type {Map<string, { dateStr: string, count: number }>} */
+const dailySendCounts = new Map();
+
+function checkConnectCooldown(classId) {
+  const now = Date.now();
+  const prev = lastConnectMs.get(classId) || 0;
+  const remaining = CONNECT_COOLDOWN_MS - (now - prev);
+  if (remaining > 0) return Math.ceil(remaining / 1000);
+  lastConnectMs.set(classId, now);
+  return 0;
+}
+
+function checkSendLimit(classId, dateStr) {
+  const now = Date.now();
+  const prev = lastSendMs.get(classId) || 0;
+  const remaining = SEND_COOLDOWN_MS - (now - prev);
+  if (remaining > 0) {
+    return { retryAfterSec: Math.ceil(remaining / 1000), error: 'Please wait before sending another digest.' };
+  }
+  const rec = dailySendCounts.get(classId);
+  const count = rec && rec.dateStr === dateStr ? rec.count : 0;
+  if (count >= MAX_MANUAL_SENDS_PER_DAY) {
+    return { retryAfterSec: 3600, error: `Daily manual send limit (${MAX_MANUAL_SENDS_PER_DAY}/day) reached to protect your WhatsApp account.` };
+  }
+  return null;
+}
+
+function recordManualSend(classId, dateStr) {
+  lastSendMs.set(classId, Date.now());
+  const rec = dailySendCounts.get(classId);
+  const count = rec && rec.dateStr === dateStr ? rec.count + 1 : 1;
+  dailySendCounts.set(classId, { dateStr, count });
+}
+
 function timingSafeMatch(a, b) {
   const ab = Buffer.from(String(a || ''), 'utf8');
   const bb = Buffer.from(String(b || ''), 'utf8');
@@ -267,16 +309,17 @@ async function buildSingleDayDigestForClass(schedule) {
   const classId = schedule.class_id;
   const { dateStr, weekday, dateLabel } = getIstParts();
 
+  const cid = encodeURIComponent(classId);
   const [classes, periods, overrides, assignments, events, notices] = await Promise.all([
-    sbRest(`classes?id=eq.${classId}&select=id,name,code`),
-    sbRest(`timetable_periods?class_id=eq.${classId}&weekday=eq.${weekday}&order=start_time.asc`),
-    sbRest(`day_overrides?class_id=eq.${classId}&date=eq.${dateStr}&order=period_index.asc`),
-    sbRest(`assignments?class_id=eq.${classId}&select=subject,title,due_at&order=due_at.asc`),
+    sbRest(`classes?id=eq.${cid}&select=id,name,code`),
+    sbRest(`timetable_periods?class_id=eq.${cid}&weekday=eq.${weekday}&order=start_time.asc`),
+    sbRest(`day_overrides?class_id=eq.${cid}&date=eq.${dateStr}&order=period_index.asc`),
+    sbRest(`assignments?class_id=eq.${cid}&select=subject,title,due_at&order=due_at.asc`),
     schedule.include_events
-      ? sbRest(`events?class_id=eq.${classId}&occurs_on=eq.${dateStr}&select=title,kind`)
+      ? sbRest(`events?class_id=eq.${cid}&occurs_on=eq.${dateStr}&select=title,kind`)
       : Promise.resolve([]),
     schedule.include_pinned_notices
-      ? sbRest(`notices?class_id=eq.${classId}&pinned=eq.true&select=title,pinned&limit=3`)
+      ? sbRest(`notices?class_id=eq.${cid}&pinned=eq.true&select=title,pinned&limit=3`)
       : Promise.resolve([]),
   ]);
 
@@ -456,6 +499,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/v1/session/connect') {
+      const waitSec = checkConnectCooldown(classId);
+      if (waitSec > 0) {
+        res.setHeader('Retry-After', String(waitSec));
+        return sendJson(res, 429, { error: `Please wait ${waitSec}s before requesting another link code.` });
+      }
       await ensureSession(classId, { mode: body.mode, phone: body.phone });
       // Wait briefly for QR/pairing code to populate
       await new Promise((r) => setTimeout(r, body.mode === 'pairing' ? 2600 : 1800));
@@ -495,8 +543,14 @@ const server = http.createServer(async (req, res) => {
       if (!targetJid || !text) {
         return sendJson(res, 400, { error: 'targetJid and text are required.' });
       }
-      await s.sock.sendMessage(targetJid, { text });
       const { dateStr } = getIstParts();
+      const limitErr = checkSendLimit(classId, dateStr);
+      if (limitErr) {
+        res.setHeader('Retry-After', String(limitErr.retryAfterSec));
+        return sendJson(res, 429, { error: limitErr.error });
+      }
+      await s.sock.sendMessage(targetJid, { text });
+      recordManualSend(classId, dateStr);
       await updateScheduleRow(classId, { last_sent_date: dateStr, last_error: null });
       return sendJson(res, 200, { ok: true, sentDate: dateStr });
     }
