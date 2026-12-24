@@ -73,7 +73,7 @@ export function AppWelcomeView({
           <span
             className="flex h-20 w-20 items-center justify-center"
           >
-            <img src="/logo-mark.png" alt="" className="h-20 w-20 object-contain drop-shadow-md" />
+            <img src="/logo-mark.webp" alt="" width={80} height={80} decoding="async" className="h-20 w-20 object-contain drop-shadow-md" />
           </span>
           <h1 className="mt-4 text-2xl font-black tracking-tight">ClassPulse</h1>
           <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>

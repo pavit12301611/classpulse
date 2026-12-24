@@ -1,5 +1,5 @@
 import { BookOpen, Calendar, CalendarClock, FileText, FlaskConical, Megaphone, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { formatTimeShort } from '../lib/time';
 import type { ClassSnapshot } from '../types';
 import { ModalSheet } from './Sheets';
@@ -27,9 +27,10 @@ export function CommandSearch({
   onJump: (tab: JumpTab) => void;
 }) {
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
 
   const hits = useMemo<SearchHit[]>(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     const out: SearchHit[] = [];
 
     snapshot.periods.forEach((p) => {
@@ -117,7 +118,7 @@ export function CommandSearch({
     });
 
     return out.slice(0, 14);
-  }, [query, snapshot]);
+  }, [deferredQuery, snapshot]);
 
   return (
     <ModalSheet open={open} title="Quick Search" onClose={onClose}>

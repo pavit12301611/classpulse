@@ -19,8 +19,8 @@ jobs:
       - name: Check backup configuration
         if: env.HAS_BACKUP_CONFIG != 'true'
         run: |
-          echo "Backup secrets/variables not configured yet (Gate G4 pending owner setup)."
-          echo "See RESTORE.md for one-time setup steps."
+          echo "::error title=Backups Not Configured::BACKUP_DATABASE_URL secret and/or AGE_RECIPIENT variable are missing. No database backup was created. Follow RESTORE.md to enable nightly encrypted backups."
+          exit 1
 
       - name: Checkout repository
         if: env.HAS_BACKUP_CONFIG == 'true'

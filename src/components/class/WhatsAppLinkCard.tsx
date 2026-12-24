@@ -13,7 +13,7 @@ import {
   Smartphone,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   connectWaBridge,
   disconnectWaBridge,
@@ -171,6 +171,8 @@ export function WhatsAppLinkCard({
   };
 
   const handleSaveSchedule = async (nextEnabled: boolean, nextTime: string) => {
+    const prevEnabled = autoEnabled;
+    const prevTime = sendTime;
     setAutoEnabled(nextEnabled);
     setSendTime(nextTime);
     setBusy('save');
@@ -189,7 +191,9 @@ export function WhatsAppLinkCard({
       setSchedule(saved);
       onToast(nextEnabled ? `Auto-send ON · daily at ${nextTime} IST` : 'Auto-send paused');
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Could not save schedule.');
+      setAutoEnabled(prevEnabled);
+      setSendTime(prevTime);
+      onToast(err instanceof Error ? err.message : 'Could not save schedule. Reverted.');
     } finally {
       setBusy(null);
     }
@@ -229,12 +233,13 @@ export function WhatsAppLinkCard({
     }
   };
 
+  const deferredChatSearch = useDeferredValue(chatSearch);
   const allTargets = useMemo(() => {
-    const q = chatSearch.trim().toLowerCase();
+    const q = deferredChatSearch.trim().toLowerCase();
     const merged = [...groups, ...contacts];
     if (!q) return merged;
     return merged.filter((c) => c.name.toLowerCase().includes(q) || c.jid.toLowerCase().includes(q));
-  }, [groups, contacts, chatSearch]);
+  }, [groups, contacts, deferredChatSearch]);
 
   if (loading) {
     return (
@@ -381,7 +386,7 @@ export function WhatsAppLinkCard({
 
           {status.qrDataUrl && linkMode === 'qr' && (
             <div className="flex flex-col items-center gap-2 rounded-2xl border p-4" style={{ borderColor: 'var(--cp-border)', background: '#fff' }}>
-              <img src={status.qrDataUrl} alt="WhatsApp Linked Devices QR code" className="h-56 w-56 rounded-lg object-contain" />
+              <img src={status.qrDataUrl} alt="WhatsApp Linked Devices QR code" width={224} height={224} decoding="async" className="h-56 w-56 rounded-lg object-contain" />
               <p className="text-center text-xs font-bold text-slate-700">
                 Open WhatsApp → <strong>Linked Devices → Link a Device</strong> and scan
               </p>

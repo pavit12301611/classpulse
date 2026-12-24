@@ -99,9 +99,19 @@ export function GroupDoubtsTab({
     const sb = getSupabase();
     if (!sb) return;
     const [tRes, dRes, aRes] = await Promise.all([
-      sb.from('group_tasks').select('*').eq('class_id', snapshot.classRecord.id).order('created_at', { ascending: true }),
+      sb
+        .from('group_tasks')
+        .select('id,class_id,created_by,subject,title,owner_name,status,due_on')
+        .eq('class_id', snapshot.classRecord.id)
+        .order('created_at', { ascending: true })
+        .limit(200),
       sb.rpc('list_class_doubts', { p_class_id: snapshot.classRecord.id }),
-      sb.from('doubt_answers').select('*').eq('class_id', snapshot.classRecord.id).order('created_at', { ascending: true }),
+      sb
+        .from('doubt_answers')
+        .select('id,doubt_id,author_label,is_teacher,body,created_at')
+        .eq('class_id', snapshot.classRecord.id)
+        .order('created_at', { ascending: true })
+        .limit(300),
     ]);
     if (tRes.data) setTasks(tRes.data as GroupTaskRow[]);
     if (dRes.data) setDoubts(dRes.data as DoubtRow[]);

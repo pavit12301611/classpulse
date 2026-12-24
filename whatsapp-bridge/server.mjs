@@ -26,19 +26,86 @@ const APP_ORIGIN = (process.env.APP_ORIGIN || 'https://classpulse-blond.vercel.a
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function maskPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  return digits.length > 4 ? `***${digits.slice(-4)}` : '***';
+}
+
+function maskJid(jid) {
+  const str = String(jid || '');
+  const [local = '', domain = ''] = str.split('@');
+  const tail = local.length > 4 ? `***${local.slice(-4)}` : '***';
+  return domain ? `${tail}@${domain}` : tail;
+}
+
+function logEvent(level, event, meta = {}) {
+  const entry = JSON.stringify({
+    ts: new Date().toISOString(),
+    level,
+    service: 'wa-bridge',
+    event,
+    ...meta,
+  });
+  if (level === 'error') console.error(entry);
+  else if (level === 'warn') console.warn(entry);
+  else console.log(entry);
+}
+
 if (!HAS_VALID_SECRET) {
-  console.warn('[wa-bridge] WARN: WA_BRIDGE_SECRET is not set (min 16 chars). /v1/* endpoints will return 503 until set.');
+  logEvent('warn', 'missing_bridge_secret', { minLength: 16 });
 }
 try {
   fs.mkdirSync(SESSIONS_DIR, { recursive: true });
 } catch (err) {
-  console.warn('[wa-bridge] WARN: could not create SESSIONS_DIR:', err?.message || err);
+  logEvent('warn', 'sessions_dir_create_failed', { err: String(err?.message || err) });
 }
 
 const logger = pino({ level: process.env.LOG_LEVEL || 'warn' });
 
 /** @type {Map<string, { sock: any, state: string, qrDataUrl: string|null, pairingCode: string|null, linkedPhone: string|null, linkedName: string|null, lastError: string|null, contacts: Map<string, { jid: string, name: string }> }>} */
 const sessions = new Map();
+
+// Lightweight per-class rate limits to prevent WhatsApp bans & accidental spam bursts.
+const CONNECT_COOLDOWN_MS = 10_000;
+const SEND_COOLDOWN_MS = 30_000;
+const MAX_MANUAL_SENDS_PER_DAY = 5;
+/** @type {Map<string, number>} */
+const lastConnectMs = new Map();
+/** @type {Map<string, number>} */
+const lastSendMs = new Map();
+/** @type {Map<string, { dateStr: string, count: number }>} */
+const dailySendCounts = new Map();
+
+function checkConnectCooldown(classId) {
+  const now = Date.now();
+  const prev = lastConnectMs.get(classId) || 0;
+  const remaining = CONNECT_COOLDOWN_MS - (now - prev);
+  if (remaining > 0) return Math.ceil(remaining / 1000);
+  lastConnectMs.set(classId, now);
+  return 0;
+}
+
+function checkSendLimit(classId, dateStr) {
+  const now = Date.now();
+  const prev = lastSendMs.get(classId) || 0;
+  const remaining = SEND_COOLDOWN_MS - (now - prev);
+  if (remaining > 0) {
+    return { retryAfterSec: Math.ceil(remaining / 1000), error: 'Please wait before sending another digest.' };
+  }
+  const rec = dailySendCounts.get(classId);
+  const count = rec && rec.dateStr === dateStr ? rec.count : 0;
+  if (count >= MAX_MANUAL_SENDS_PER_DAY) {
+    return { retryAfterSec: 3600, error: `Daily manual send limit (${MAX_MANUAL_SENDS_PER_DAY}/day) reached to protect your WhatsApp account.` };
+  }
+  return null;
+}
+
+function recordManualSend(classId, dateStr) {
+  lastSendMs.set(classId, Date.now());
+  const rec = dailySendCounts.get(classId);
+  const count = rec && rec.dateStr === dateStr ? rec.count + 1 : 1;
+  dailySendCounts.set(classId, { dateStr, count });
+}
 
 function timingSafeMatch(a, b) {
   const ab = Buffer.from(String(a || ''), 'utf8');
@@ -109,7 +176,7 @@ async function updateScheduleRow(classId, patch) {
       body: JSON.stringify({ ...patch, updated_at: new Date().toISOString() }),
     });
   } catch (err) {
-    console.warn(`[wa-bridge] Failed updating schedule for ${classId}:`, err.message);
+    logEvent('warn', 'schedule_update_failed', { classId, err: err?.message || 'unknown' });
   }
 }
 
@@ -216,7 +283,7 @@ async function ensureSession(classId, opts = {}) {
         linked_name: rec.linkedName,
         last_error: null,
       });
-      console.log(`[wa-bridge] Connected class ${classId} (+${rec.linkedPhone})`);
+      logEvent('info', 'session_connected', { classId, phone: maskPhone(rec.linkedPhone) });
     }
 
     if (connection === 'close') {
@@ -267,16 +334,21 @@ async function buildSingleDayDigestForClass(schedule) {
   const classId = schedule.class_id;
   const { dateStr, weekday, dateLabel } = getIstParts();
 
+  const cid = encodeURIComponent(classId);
+  const dueStartIso = new Date(`${dateStr}T00:00:00+05:30`).toISOString();
+  const dueEndIso = new Date(`${dateStr}T23:59:59+05:30`).toISOString();
   const [classes, periods, overrides, assignments, events, notices] = await Promise.all([
-    sbRest(`classes?id=eq.${classId}&select=id,name,code`),
-    sbRest(`timetable_periods?class_id=eq.${classId}&weekday=eq.${weekday}&order=start_time.asc`),
-    sbRest(`day_overrides?class_id=eq.${classId}&date=eq.${dateStr}&order=period_index.asc`),
-    sbRest(`assignments?class_id=eq.${classId}&select=subject,title,due_at&order=due_at.asc`),
+    sbRest(`classes?id=eq.${cid}&select=id,name,code`),
+    sbRest(`timetable_periods?class_id=eq.${cid}&weekday=eq.${weekday}&order=start_time.asc&limit=20`),
+    sbRest(`day_overrides?class_id=eq.${cid}&date=eq.${dateStr}&order=period_index.asc&limit=20`),
+    sbRest(
+      `assignments?class_id=eq.${cid}&due_at=gte.${encodeURIComponent(dueStartIso)}&due_at=lte.${encodeURIComponent(dueEndIso)}&select=subject,title,due_at&order=due_at.asc&limit=50`,
+    ),
     schedule.include_events
-      ? sbRest(`events?class_id=eq.${classId}&occurs_on=eq.${dateStr}&select=title,kind`)
+      ? sbRest(`events?class_id=eq.${cid}&occurs_on=eq.${dateStr}&select=title,kind&limit=20`)
       : Promise.resolve([]),
     schedule.include_pinned_notices
-      ? sbRest(`notices?class_id=eq.${classId}&pinned=eq.true&select=title,pinned&limit=3`)
+      ? sbRest(`notices?class_id=eq.${cid}&pinned=eq.true&select=title,pinned&limit=3`)
       : Promise.resolve([]),
   ]);
 
@@ -351,7 +423,7 @@ async function runSchedulerTick() {
       `class_whatsapp_schedules?enabled=eq.true&target_jid=not.is.null&select=*`,
     );
   } catch (err) {
-    console.warn('[wa-bridge] scheduler query error:', err.message);
+    logEvent('warn', 'scheduler_query_failed', { err: err?.message || 'unknown' });
     return;
   }
 
@@ -368,7 +440,7 @@ async function runSchedulerTick() {
         last_sent_date: dateStr,
         last_error: null,
       });
-      console.log(`[wa-bridge] Auto-sent single-day digest for ${row.class_id} -> ${row.target_jid}`);
+      logEvent('info', 'digest_auto_sent', { classId: row.class_id, target: maskJid(row.target_jid) });
     } catch (err) {
       await updateScheduleRow(row.class_id, {
         last_error: String(err?.message || 'Auto-send failed').slice(0, 350),
@@ -385,7 +457,7 @@ function restoreSavedSessions() {
       }
     }
   } catch (err) {
-    console.warn('[wa-bridge] WARN: could not scan SESSIONS_DIR:', err?.message || err);
+    logEvent('warn', 'sessions_dir_scan_failed', { err: String(err?.message || err) });
   }
 }
 
@@ -456,6 +528,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/v1/session/connect') {
+      const waitSec = checkConnectCooldown(classId);
+      if (waitSec > 0) {
+        res.setHeader('Retry-After', String(waitSec));
+        return sendJson(res, 429, { error: `Please wait ${waitSec}s before requesting another link code.` });
+      }
       await ensureSession(classId, { mode: body.mode, phone: body.phone });
       // Wait briefly for QR/pairing code to populate
       await new Promise((r) => setTimeout(r, body.mode === 'pairing' ? 2600 : 1800));
@@ -495,8 +572,14 @@ const server = http.createServer(async (req, res) => {
       if (!targetJid || !text) {
         return sendJson(res, 400, { error: 'targetJid and text are required.' });
       }
-      await s.sock.sendMessage(targetJid, { text });
       const { dateStr } = getIstParts();
+      const limitErr = checkSendLimit(classId, dateStr);
+      if (limitErr) {
+        res.setHeader('Retry-After', String(limitErr.retryAfterSec));
+        return sendJson(res, 429, { error: limitErr.error });
+      }
+      await s.sock.sendMessage(targetJid, { text });
+      recordManualSend(classId, dateStr);
       await updateScheduleRow(classId, { last_sent_date: dateStr, last_error: null });
       return sendJson(res, 200, { ok: true, sentDate: dateStr });
     }
@@ -532,6 +615,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[wa-bridge] Listening on 0.0.0.0:${PORT} (secret=${HAS_VALID_SECRET ? 'ok' : 'missing'}, supabase=${HAS_SUPABASE ? 'ok' : 'missing'})`);
+  logEvent('info', 'server_listening', {
+    port: PORT,
+    secretConfigured: HAS_VALID_SECRET,
+    supabaseConfigured: HAS_SUPABASE,
+  });
   restoreSavedSessions();
 });

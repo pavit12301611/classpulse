@@ -137,14 +137,15 @@ export function ClassChatPanel({
     const [mRes, rRes] = await Promise.all([
       sb
         .from('class_messages')
-        .select('*')
+        .select('id,class_id,author_id,author_name,author_emoji,author_is_mod,channel,reply_to_id,body,pinned,created_at')
         .eq('class_id', snapshot.classRecord.id)
         .order('created_at', { ascending: true })
         .limit(120),
       sb
         .from('class_message_reactions')
-        .select('*')
-        .eq('class_id', snapshot.classRecord.id),
+        .select('message_id,class_id,user_id,emoji')
+        .eq('class_id', snapshot.classRecord.id)
+        .limit(500),
     ]);
     if (mRes.data) setMessages(mRes.data as ChatMessageRow[]);
     if (rRes.data) setReactions(rRes.data as ChatReactionRow[]);
