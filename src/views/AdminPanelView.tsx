@@ -18,7 +18,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { ModalSheet } from '../components/Sheets';
 import {
   ADMIN_SECRET_PATH,
@@ -164,8 +164,9 @@ export function AdminPanelView({
     }
   }, [canAccess, loadAll]);
 
+  const deferredClassSearch = useDeferredValue(classSearch);
   const filteredClasses = useMemo(() => {
-    const q = classSearch.trim().toLowerCase();
+    const q = deferredClassSearch.trim().toLowerCase();
     return classes.filter((c) => {
       if (classFilter === 'active' && (c.archived_at || c.is_showcase)) return false;
       if (classFilter === 'archived' && !c.archived_at) return false;
@@ -173,7 +174,7 @@ export function AdminPanelView({
       if (q && !c.name.toLowerCase().includes(q) && !c.code.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [classes, classSearch, classFilter]);
+  }, [classes, deferredClassSearch, classFilter]);
 
   const filteredFeedback = useMemo(
     () => (feedbackFilter === 'all' ? feedback : feedback.filter((f) => f.status === feedbackFilter)),
@@ -185,8 +186,9 @@ export function AdminPanelView({
     [flags, flagFilter],
   );
 
+  const deferredUserSearch = useDeferredValue(userSearch);
   const filteredUsers = useMemo(() => {
-    const q = userSearch.trim().toLowerCase();
+    const q = deferredUserSearch.trim().toLowerCase();
     return users.filter((u) => {
       if (userFilter === 'verified' && (u.is_anonymous || !u.email_confirmed_at)) return false;
       if (userFilter === 'guest' && !u.is_anonymous) return false;
@@ -199,7 +201,7 @@ export function AdminPanelView({
       }
       return true;
     });
-  }, [users, userSearch, userFilter]);
+  }, [users, deferredUserSearch, userFilter]);
 
   const handleCopy = async (text: string, label: string) => {
     try {

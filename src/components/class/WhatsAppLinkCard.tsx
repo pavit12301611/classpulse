@@ -13,7 +13,7 @@ import {
   Smartphone,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   connectWaBridge,
   disconnectWaBridge,
@@ -229,12 +229,13 @@ export function WhatsAppLinkCard({
     }
   };
 
+  const deferredChatSearch = useDeferredValue(chatSearch);
   const allTargets = useMemo(() => {
-    const q = chatSearch.trim().toLowerCase();
+    const q = deferredChatSearch.trim().toLowerCase();
     const merged = [...groups, ...contacts];
     if (!q) return merged;
     return merged.filter((c) => c.name.toLowerCase().includes(q) || c.jid.toLowerCase().includes(q));
-  }, [groups, contacts, chatSearch]);
+  }, [groups, contacts, deferredChatSearch]);
 
   if (loading) {
     return (
