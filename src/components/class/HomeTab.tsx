@@ -229,7 +229,7 @@ export function HomeTab({
       {/* Creator Daily WhatsApp Digest Ready Prompt */}
       {showDailyReminder && (
         <section
-          className="cp-card flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4"
+          className="cp-card flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4"
           style={{ borderColor: 'color-mix(in srgb, var(--cp-success) 32%, var(--cp-border))' }}
         >
           <div className="flex min-w-0 items-center gap-3">
@@ -461,7 +461,7 @@ export function HomeTab({
       </div>
 
       {/* Gentle "One Calm Next Step" Anti-Overwhelm Bar */}
-      <section className="cp-card flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+      <section className="cp-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <span
             className="cp-icon-badge mt-0.5"
