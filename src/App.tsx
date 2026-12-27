@@ -1162,7 +1162,7 @@ export function App() {
 
       {/* Frosted Sticky App Bar (zero-blur crisp mobile glass + safe-area top) */}
       <header
-        className="no-print cp-glass sticky top-0 z-30 border-b px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-4"
+        className="no-print cp-glass sticky top-0 z-30 border-b px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4"
         style={{ borderColor: 'var(--cp-border)' }}
       >
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-2">
@@ -1173,10 +1173,10 @@ export function App() {
                 if (isAppMode) setShowClassSwitcher(true);
                 else navigate({ name: 'landing' }, '/');
               }}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center transition active:scale-95"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition active:scale-95"
               aria-label={isAppMode ? 'Open class switcher' : 'Back to ClassPulse home'}
             >
-              <img src="/logo-mark.webp" alt="" width={40} height={40} decoding="async" className="h-10 w-10 object-contain drop-shadow-sm" />
+              <img src="/logo-mark.webp" alt="" width={32} height={32} decoding="async" className="h-8 w-8 object-contain" />
             </button>
             <div className="min-w-0">
               {myClasses.length > 1 || isAppMode || savedProfiles.length > 1 ? (
@@ -1504,13 +1504,10 @@ export function App() {
         ) : null}
       </main>
 
-      {/* Bottom Navigation Bar — plush soft clay dock (zero-blur crisp mobile glass, un-clipped labels) */}
+      {/* Bottom Navigation Bar — crisp modern flat dock with hairline border */}
       <nav
-        className="no-print cp-glass fixed bottom-0 left-0 right-0 z-30 rounded-t-[26px] border-t px-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 sm:rounded-t-[30px] sm:px-3"
-        style={{
-          borderColor: 'var(--cp-border)',
-          boxShadow: '0 -10px 26px rgba(67,76,122,0.12)',
-        }}
+        className="no-print cp-glass fixed bottom-0 left-0 right-0 z-30 border-t px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 sm:px-3"
+        style={{ borderColor: 'var(--cp-border)' }}
         aria-label="Class navigation"
       >
         <div className="mx-auto grid max-w-4xl grid-cols-5 gap-1">
@@ -1522,15 +1519,14 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className="flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-[18px] px-1 text-[10px] font-bold transition sm:text-[11px]"
+                className="flex min-h-[46px] min-w-0 flex-col items-center justify-center rounded-[10px] px-1 text-[10px] font-semibold transition sm:text-[11px]"
                 style={{
                   color: active ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
                   background: active ? 'var(--cp-grad-soft)' : 'transparent',
-                  boxShadow: active ? 'var(--cp-shadow-inset)' : 'none',
                 }}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon className="mb-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                <Icon className="mb-0.5 h-[19px] w-[19px] shrink-0" strokeWidth={active ? 2.25 : 1.85} aria-hidden="true" />
                 <span className="max-w-full truncate">{item.label}</span>
               </button>
             );
@@ -1538,14 +1534,13 @@ export function App() {
           <button
             type="button"
             onClick={() => setShowMoreSheet(true)}
-            className="flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-[18px] px-1 text-[10px] font-bold transition sm:text-[11px]"
+            className="flex min-h-[46px] min-w-0 flex-col items-center justify-center rounded-[10px] px-1 text-[10px] font-semibold transition sm:text-[11px]"
             style={{
               color: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-copper-strong)' : 'var(--cp-muted)',
               background: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-grad-soft)' : 'transparent',
-              boxShadow: ['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 'var(--cp-shadow-inset)' : 'none',
             }}
           >
-            <LayoutGrid className="mb-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <LayoutGrid className="mb-0.5 h-[19px] w-[19px] shrink-0" strokeWidth={['bag', 'hub', 'board', 'quiz', 'focus', 'digest', 'settings'].includes(tab) ? 2.25 : 1.85} aria-hidden="true" />
             <span className="max-w-full truncate">{t('navMore')}</span>
           </button>
         </div>
