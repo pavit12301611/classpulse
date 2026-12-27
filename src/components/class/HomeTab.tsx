@@ -106,9 +106,25 @@ export function HomeTab({
   const totalHomework = snapshot.assignments.length;
   const doneHomework = snapshot.assignments.filter((a) => doneSet.has(a.id)).length;
   const pctDone = totalHomework > 0 ? Math.round((doneHomework / totalHomework) * 100) : 100;
-  const degDone = Math.round((pctDone / 100) * 360);
+
+  const ringRadius = 34;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference * (1 - pctDone / 100);
 
   const minsLeft = nowNext.now ? Math.max(0, parseTimeToMinutes(nowNext.now.end_time) - nowMinutes) : null;
+  const periodProgressPct = nowNext.now
+    ? Math.max(
+        4,
+        Math.min(
+          100,
+          Math.round(
+            ((nowMinutes - parseTimeToMinutes(nowNext.now.start_time)) /
+              Math.max(1, parseTimeToMinutes(nowNext.now.end_time) - parseTimeToMinutes(nowNext.now.start_time))) *
+              100,
+          ),
+        ),
+      )
+    : null;
 
   const classId = snapshot.classRecord.id;
   const [digestCfg, setDigestCfg] = useState<DailyDigestConfig>(() => loadDailyDigestConfig(classId));
@@ -158,7 +174,6 @@ export function HomeTab({
   const defaultWaRecipient = getDefaultRecipient(digestCfg);
   const showDailyReminder = canEdit && shouldShowDailyDigestPrompt(digestCfg, nowMs);
 
-  // Fire one gentle browser notification if already granted and due right now
   useEffect(() => {
     if (!showDailyReminder || typeof window === 'undefined' || !('Notification' in window)) return;
     if (Notification.permission !== 'granted') return;
@@ -200,24 +215,32 @@ export function HomeTab({
     }
   };
 
+  const quickTools = [
+    { label: 'Class Chat', sub: 'Channels & replies', icon: MessagesSquare, color: 'var(--cp-copper-strong)', bg: 'var(--cp-grad-soft)', onClick: onOpenChat },
+    { label: 'AI Chat', sub: 'Ask anything', icon: Sparkles, color: 'var(--cp-lavender)', bg: 'var(--cp-lavender-soft)', onClick: onOpenAiChat },
+    { label: 'PDF → Quiz', sub: 'Offline or AI', icon: FileUp, color: 'var(--cp-success)', bg: 'var(--cp-success-soft)', onClick: onOpenPdfQuiz },
+    { label: 'Pack Bag', sub: "Tomorrow's books", icon: Backpack, color: 'var(--cp-gold)', bg: 'var(--cp-gold-soft)', onClick: onOpenBag },
+    { label: 'I Was Absent', sub: '1-tap catch-up', icon: HeartHandshake, color: 'var(--cp-danger)', bg: 'var(--cp-danger-soft)', onClick: onOpenAbsent },
+    { label: 'Calm Reset', sub: 'Breath & timer', icon: Wind, color: 'var(--cp-info)', bg: 'var(--cp-info-soft)', onClick: onOpenFocus },
+  ] as const;
+
   return (
     <div className="cp-screen-in space-y-5">
       {/* Creator Daily WhatsApp Digest Ready Prompt */}
       {showDailyReminder && (
         <section
-          className="cp-card flex flex-wrap items-center justify-between gap-3 border p-3.5 sm:p-4"
-          style={{
-            borderColor: 'color-mix(in srgb, var(--cp-success) 45%, var(--cp-border))',
-            background: 'var(--cp-success-soft)',
-          }}
+          className="cp-card flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4"
+          style={{ borderColor: 'color-mix(in srgb, var(--cp-success) 32%, var(--cp-border))' }}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <MessageCircle className="h-5 w-5 shrink-0" style={{ color: 'var(--cp-success)' }} aria-hidden="true" />
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="cp-icon-badge" style={{ background: 'var(--cp-success-soft)', color: 'var(--cp-success)', borderColor: 'transparent' }}>
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            </span>
             <div className="min-w-0">
-              <p className="text-xs font-black" style={{ color: 'var(--cp-success)' }}>
+              <p className="text-[13px] font-semibold" style={{ color: 'var(--cp-success)' }}>
                 Today&apos;s WhatsApp Digest is ready ({digestCfg.sendTime} IST)
               </p>
-              <p className="truncate text-[11px]" style={{ color: 'var(--cp-ink)' }}>
+              <p className="truncate text-xs" style={{ color: 'var(--cp-muted)' }}>
                 {defaultWaRecipient ? `Target: ${defaultWaRecipient.label}` : 'Pick your group in WhatsApp'} · {todaySchedule.periods.length} periods · {dueTodayOnly.length} due today
               </p>
             </div>
@@ -228,21 +251,21 @@ export function HomeTab({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setDigestCfg(markDailyDigestSent(classId, todayStr))}
-              className="cp-btn cp-btn-primary min-h-[34px] gap-1 px-3 text-xs"
+              className="cp-btn cp-btn-primary min-h-[34px] gap-1.5 px-3 py-1 text-xs"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" /> Send
             </a>
             <button
               type="button"
               onClick={() => setDigestCfg(markDailyDigestSent(classId, todayStr))}
-              className="cp-btn cp-btn-secondary min-h-[34px] px-2.5 text-xs"
+              className="cp-btn cp-btn-secondary min-h-[34px] px-2.5 py-1 text-xs"
             >
               Done
             </button>
             <button
               type="button"
               onClick={onOpenDigest}
-              className="cp-btn cp-btn-secondary min-h-[34px] px-2.5 text-xs"
+              className="cp-btn cp-btn-secondary min-h-[34px] px-2.5 py-1 text-xs"
             >
               Setup
             </button>
@@ -252,115 +275,158 @@ export function HomeTab({
 
       {/* Top Bento Row: Live Now/Next + Homework Completion Ring */}
       <div className="grid gap-3.5 sm:grid-cols-12">
-        <section className="cp-card-elevated p-4 sm:col-span-8 sm:p-5" style={{ borderLeft: '4px solid var(--cp-copper)' }}>
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--cp-copper-strong)' }}>
-              <span className="cp-live-dot h-2 w-2 rounded-full" style={{ background: 'var(--cp-success)' }} />
-              {formatIstDateLabel(todayStr)}
-            </span>
-            {minsLeft !== null && (
-              <span className="rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums" style={{ background: 'var(--cp-grad-soft)', color: 'var(--cp-copper-strong)' }}>
-                {minsLeft}m left
+        <section className="cp-card-elevated flex flex-col justify-between p-5 sm:col-span-8 sm:p-6">
+          <div>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--cp-muted)' }}>
+                <span className="cp-live-dot h-2 w-2 rounded-full" style={{ background: 'var(--cp-success)' }} />
+                {formatIstDateLabel(todayStr)}
               </span>
-            )}
-            {clock.isStale && (
-              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'var(--cp-gold-soft)' }}>
-                <AlertCircle className="h-3 w-3" aria-hidden="true" /> times approx
-              </span>
-            )}
-          </div>
-
-          {nowNext.status === 'holiday' || nowNext.status === 'exam' ? (
-            <div>
-              <p className="text-xs font-bold uppercase" style={{ color: 'var(--cp-gold)' }}>{nowNext.status.toUpperCase()}</p>
-              <h2 className="text-2xl font-extrabold">{todaySchedule.wholeDayOverride?.subject || 'Schedule adjusted'}</h2>
+              <div className="flex items-center gap-1.5">
+                {minsLeft !== null && (
+                  <span
+                    className="rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums"
+                    style={{ background: 'var(--cp-grad-soft)', color: 'var(--cp-copper-strong)' }}
+                  >
+                    {minsLeft}m left
+                  </span>
+                )}
+                {clock.isStale && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                    style={{ background: 'var(--cp-gold-soft)', color: 'var(--cp-gold)' }}
+                  >
+                    <AlertCircle className="h-3 w-3" aria-hidden="true" /> times approx
+                  </span>
+                )}
+              </div>
             </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
+
+            {nowNext.status === 'holiday' || nowNext.status === 'exam' ? (
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>{t('nowLabel')}</p>
-                {nowNext.now ? (
-                  <>
-                    <p className="text-2xl font-extrabold tracking-tight">{nowNext.now.subject}</p>
-                    <p className="text-xs font-medium tabular-nums" style={{ color: 'var(--cp-muted)' }}>
-                      {formatTimeShort(nowNext.now.start_time)} – {formatTimeShort(nowNext.now.end_time)}
-                      {nowNext.now.room ? ` · ${nowNext.now.room}` : ''}
-                    </p>
-                    {nowNext.now.overrideKind && (
-                      <span className="mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase" style={{ background: 'var(--cp-gold-soft)' }}>
-                        {nowNext.now.overrideKind}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-base font-bold" style={{ color: 'var(--cp-muted)' }}>
-                    {nowNext.status === 'before_school'
-                      ? 'Before first bell'
-                      : nowNext.status === 'break'
-                        ? 'Short break'
-                        : nowNext.status === 'after_school'
-                          ? 'Classes done for today'
-                          : 'No periods scheduled'}
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--cp-gold)' }}>
+                  {nowNext.status.toUpperCase()}
+                </p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight">{todaySchedule.wholeDayOverride?.subject || 'Schedule adjusted'}</h2>
+              </div>
+            ) : (
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em]" style={{ color: 'var(--cp-muted)' }}>
+                    {t('nowLabel')}
                   </p>
-                )}
-              </div>
-
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--cp-muted)' }}>{t('nextLabel')}</p>
-                {nowNext.next ? (
-                  <>
-                    <p className="text-xl font-bold">{nowNext.next.subject}</p>
-                    <p className="text-xs tabular-nums" style={{ color: 'var(--cp-muted)' }}>
-                      {formatTimeShort(nowNext.next.start_time)}
-                      {nowNext.next.room ? ` · ${nowNext.next.room}` : ''}
+                  {nowNext.now ? (
+                    <>
+                      <p className="mt-1 text-2xl font-bold leading-tight tracking-tight">{nowNext.now.subject}</p>
+                      <p className="mt-0.5 text-xs font-medium tabular-nums" style={{ color: 'var(--cp-muted)' }}>
+                        {formatTimeShort(nowNext.now.start_time)} – {formatTimeShort(nowNext.now.end_time)}
+                        {nowNext.now.room ? ` · ${nowNext.now.room}` : ''}
+                      </p>
+                      {periodProgressPct !== null && (
+                        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--cp-surface-alt)' }}>
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{ width: `${periodProgressPct}%`, background: 'var(--cp-copper)' }}
+                          />
+                        </div>
+                      )}
+                      {nowNext.now.overrideKind && (
+                        <span
+                          className="mt-2 inline-block rounded-[6px] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase"
+                          style={{ background: 'var(--cp-gold-soft)', color: 'var(--cp-gold)' }}
+                        >
+                          {nowNext.now.overrideKind}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <p className="mt-1 text-base font-semibold" style={{ color: 'var(--cp-muted)' }}>
+                      {nowNext.status === 'before_school'
+                        ? 'Before first bell'
+                        : nowNext.status === 'break'
+                          ? 'Short break'
+                          : nowNext.status === 'after_school'
+                            ? 'Classes done for today'
+                            : 'No periods scheduled'}
                     </p>
-                  </>
-                ) : (
-                  <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>Check tomorrow&apos;s plan below.</p>
-                )}
-              </div>
-            </div>
-          )}
+                  )}
+                </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={onOpenTimetable} className="cp-btn cp-btn-secondary min-h-[38px] px-3 text-xs">
-              <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-              {canEdit ? t('adjustToday') : t('navTimetable')}
-            </button>
-            <button type="button" onClick={shareTodayDigest} className="cp-btn cp-btn-primary min-h-[38px] px-3 text-xs">
-              <Share2 className="h-3.5 w-3.5" aria-hidden="true" /> {t('shareWhatsApp')}
-            </button>
-            {snapshot.classRecord.is_showcase && (
-              <button type="button" onClick={onCloneSandbox} className="cp-btn cp-btn-gold min-h-[38px] px-3 text-xs">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> {t('makeItYours')}
-              </button>
+                <div
+                  className="min-w-0 sm:border-l sm:pl-5"
+                  style={{ borderColor: 'var(--cp-border)' }}
+                >
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em]" style={{ color: 'var(--cp-muted)' }}>
+                    {t('nextLabel')}
+                  </p>
+                  {nowNext.next ? (
+                    <>
+                      <p className="mt-1 text-xl font-semibold leading-tight tracking-tight">{nowNext.next.subject}</p>
+                      <p className="mt-0.5 text-xs tabular-nums" style={{ color: 'var(--cp-muted)' }}>
+                        {formatTimeShort(nowNext.next.start_time)}
+                        {nowNext.next.room ? ` · ${nowNext.next.room}` : ''}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-1 text-sm" style={{ color: 'var(--cp-muted)' }}>Check tomorrow&apos;s plan below.</p>
+                  )}
+                </div>
+              </div>
             )}
           </div>
-          <p className="mt-2.5 text-[11px] tabular-nums" style={{ color: 'var(--cp-muted)' }}>
-            Synced {new Date(snapshot.fetchedAtMs).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-            {snapshot.classRecord.is_showcase ? ' · Read-only demo' : ' · Spot a mistake? Flag in Timetable'}
-          </p>
+
+          <div className="mt-5 border-t pt-4" style={{ borderColor: 'var(--cp-border)' }}>
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={onOpenTimetable} className="cp-btn cp-btn-secondary min-h-[36px] px-3 py-1.5 text-xs">
+                  <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {canEdit ? t('adjustToday') : t('navTimetable')}
+                </button>
+                <button type="button" onClick={shareTodayDigest} className="cp-btn cp-btn-primary min-h-[36px] px-3.5 py-1.5 text-xs">
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" /> {t('shareWhatsApp')}
+                </button>
+                {snapshot.classRecord.is_showcase && (
+                  <button type="button" onClick={onCloneSandbox} className="cp-btn cp-btn-gold min-h-[36px] px-3 py-1.5 text-xs">
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> {t('makeItYours')}
+                  </button>
+                )}
+              </div>
+              <span className="text-[11px] tabular-nums" style={{ color: 'var(--cp-muted)' }}>
+                Synced {new Date(snapshot.fetchedAtMs).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                {snapshot.classRecord.is_showcase ? ' · Demo' : ''}
+              </span>
+            </div>
+          </div>
         </section>
 
-        {/* Progress Ring Card */}
+        {/* Crisp SVG Progress Ring Card */}
         <button
           type="button"
           onClick={onOpenRadar}
-          className="cp-card cp-card-interactive flex flex-col items-center justify-center gap-2 p-5 text-center sm:col-span-4"
+          className="cp-card cp-card-interactive flex flex-col items-center justify-center gap-3 p-5 text-center sm:col-span-4"
         >
-          <div
-            className="flex h-20 w-20 items-center justify-center rounded-full"
-            style={{
-              background: `conic-gradient(var(--cp-success) ${degDone}deg, var(--cp-surface-alt) ${degDone}deg)`,
-              padding: '6px',
-            }}
-          >
-            <div className="flex h-full w-full items-center justify-center rounded-full text-lg font-extrabold tabular-nums" style={{ background: 'var(--cp-surface)' }}>
+          <div className="relative h-[86px] w-[86px]">
+            <svg viewBox="0 0 84 84" className="h-full w-full -rotate-90" aria-hidden="true">
+              <circle cx="42" cy="42" r={ringRadius} fill="none" stroke="var(--cp-surface-alt)" strokeWidth="7" />
+              <circle
+                cx="42"
+                cy="42"
+                r={ringRadius}
+                fill="none"
+                stroke="var(--cp-success)"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringDashOffset}
+                className="transition-all duration-300"
+              />
+            </svg>
+            <div className="absolute inset-0 flex items-center justify-center text-lg font-bold tabular-nums">
               {pctDone}%
             </div>
           </div>
           <div>
-            <p className="text-sm font-bold">Homework done</p>
+            <p className="text-sm font-semibold">Homework done</p>
             <p className="text-xs tabular-nums" style={{ color: 'var(--cp-muted)' }}>
               {doneHomework} of {totalHomework} completed
             </p>
@@ -368,88 +434,88 @@ export function HomeTab({
         </button>
       </div>
 
-      {/* Real-Life Student Solvers Dock */}
+      {/* Quick Actions Bento — crisp uniform tiles with tonal icon badges */}
       <div className="cp-grid-frame grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
-        <button type="button" onClick={onOpenChat} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
-          <MessagesSquare className="h-5 w-5" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">Class Chat</span>
-          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Channels &amp; replies</span>
-        </button>
-        <button type="button" onClick={onOpenAiChat} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
-          <Sparkles className="h-5 w-5" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">AI Chat</span>
-          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Ask anything</span>
-        </button>
-        <button type="button" onClick={onOpenPdfQuiz} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
-          <FileUp className="h-5 w-5" style={{ color: 'var(--cp-success)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">PDF → Quiz</span>
-          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Offline or AI</span>
-        </button>
-        <button type="button" onClick={onOpenBag} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
-          <Backpack className="h-5 w-5" style={{ color: 'var(--cp-gold)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">Pack Bag</span>
-          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Tomorrow&apos;s books</span>
-        </button>
-        <button type="button" onClick={onOpenAbsent} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
-          <HeartHandshake className="h-5 w-5" style={{ color: 'var(--cp-danger)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">I Was Absent</span>
-          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>1-tap catch-up</span>
-        </button>
-        <button type="button" onClick={onOpenFocus} className="cp-grid-cell flex flex-col items-start gap-1.5 p-3.5 text-left">
-          <Wind className="h-5 w-5" style={{ color: 'var(--cp-info)' }} aria-hidden="true" />
-          <span className="text-xs font-bold">Calm Reset</span>
-          <span className="text-[11px]" style={{ color: 'var(--cp-muted)' }}>Breath &amp; timer</span>
-        </button>
+        {quickTools.map((tool) => {
+          const Icon = tool.icon;
+          return (
+            <button
+              key={tool.label}
+              type="button"
+              onClick={tool.onClick}
+              className="cp-grid-cell flex flex-col items-start gap-2.5 p-3.5 text-left"
+            >
+              <span
+                className="cp-icon-badge"
+                style={{ background: tool.bg, color: tool.color, borderColor: 'transparent' }}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-semibold leading-tight">{tool.label}</span>
+                <span className="mt-0.5 block truncate text-[11px]" style={{ color: 'var(--cp-muted)' }}>{tool.sub}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Gentle "One Calm Next Step" Anti-Overwhelm Card */}
-      <section className="cp-card flex flex-wrap items-center justify-between gap-3 p-4" style={{ background: 'var(--cp-grad-soft)' }}>
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--cp-copper-strong)' }}>
-            One Calm Next Step
-          </p>
-          {calmNextStep ? (
-            <>
-              <p className="truncate text-sm font-bold">{calmNextStep.assignment.title}</p>
-              <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
-                Ignore the big list for 10 minutes — start just with <strong>{calmNextStep.assignment.subject}</strong> ({calmNextStep.label}).
-              </p>
-            </>
-          ) : (
-            <p className="text-xs font-medium" style={{ color: 'var(--cp-muted)' }}>
-              All caught up! Take a gentle break, try a quick PDF quiz, or breathe easy today.
+      {/* Gentle "One Calm Next Step" Anti-Overwhelm Bar */}
+      <section className="cp-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <span
+            className="cp-icon-badge mt-0.5"
+            style={{ background: 'var(--cp-grad-soft)', color: 'var(--cp-copper-strong)', borderColor: 'transparent' }}
+          >
+            <Wind className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em]" style={{ color: 'var(--cp-copper-strong)' }}>
+              One Calm Next Step
             </p>
-          )}
+            {calmNextStep ? (
+              <>
+                <p className="truncate text-sm font-semibold">{calmNextStep.assignment.title}</p>
+                <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+                  Ignore the big list for 10 minutes — start just with <strong>{calmNextStep.assignment.subject}</strong> ({calmNextStep.label}).
+                </p>
+              </>
+            ) : (
+              <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
+                All caught up! Take a gentle break, try a quick PDF quiz, or breathe easy today.
+              </p>
+            )}
+          </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
-          <button type="button" onClick={onOpenFocus} className="cp-btn cp-btn-primary min-h-[36px] px-3 text-xs">
-            <Wind className="h-3.5 w-3.5" aria-hidden="true" /> Just 10m Focus
+          <button type="button" onClick={onOpenFocus} className="cp-btn cp-btn-primary min-h-[34px] px-3 py-1 text-xs">
+            Just 10m Focus
           </button>
-          <button type="button" onClick={onOpenQuiz} className="cp-btn cp-btn-secondary min-h-[36px] px-3 text-xs">
+          <button type="button" onClick={onOpenQuiz} className="cp-btn cp-btn-secondary min-h-[34px] px-3 py-1 text-xs">
             Quizzes
           </button>
-          <button type="button" onClick={onOpenSearch} className="cp-btn cp-btn-secondary min-h-[36px] px-3 text-xs" aria-label="Quick search">
+          <button type="button" onClick={onOpenSearch} className="cp-btn cp-btn-secondary min-h-[34px] w-[34px] p-0" aria-label="Quick search">
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </section>
 
-      {/* 7-Day Crunch Meter (Panic Preventer) */}
-      <section className="cp-card space-y-3 p-4">
+      {/* 7-Day Crunch Meter */}
+      <section className="cp-card space-y-3.5 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--cp-copper-strong)' }}>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em]" style={{ color: 'var(--cp-copper-strong)' }}>
               7-Day Crunch Meter
             </p>
-            <h2 className="text-sm font-bold">Spot heavy exam &amp; homework weeks early</h2>
+            <h2 className="mt-0.5 text-[15px] font-semibold tracking-tight">Spot heavy exam &amp; homework weeks early</h2>
           </div>
-          <button type="button" onClick={onOpenRadar} className="text-xs font-semibold underline" style={{ color: 'var(--cp-copper-strong)' }}>
+          <button type="button" onClick={onOpenRadar} className="text-xs font-semibold underline underline-offset-4" style={{ color: 'var(--cp-copper-strong)' }}>
             Open Radar
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-1 pt-1 sm:gap-1.5">
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
           {crunch.days.map((d) => {
-            const pct = Math.max(14, Math.round((d.score / maxCrunchScore) * 100));
+            const pct = Math.max(12, Math.round((d.score / maxCrunchScore) * 100));
             const color =
               d.level === 'heavy'
                 ? 'var(--cp-danger)'
@@ -463,118 +529,119 @@ export function HomeTab({
                 key={d.date}
                 type="button"
                 onClick={onOpenRadar}
-                className="flex flex-col items-center gap-1.5 rounded-lg p-1.5 transition hover:opacity-90"
-                style={{ background: 'var(--cp-surface-alt)' }}
+                className="flex flex-col items-center gap-1.5 rounded-[var(--cp-r-tile)] border p-2 transition hover:border-[var(--cp-border-strong)]"
+                style={{ background: 'var(--cp-surface-alt)', borderColor: 'var(--cp-border)' }}
                 title={`${d.shortDay} ${d.dayNum}: ${d.assignmentsDue.length} HW, ${d.exams.length} exams`}
               >
                 <div className="flex h-12 w-full items-end justify-center">
                   <div
-                    className="w-full max-w-[20px] rounded-t-md transition-all"
-                    style={{ height: `${pct}%`, background: color, opacity: d.score === 0 ? 0.35 : 0.92 }}
+                    className="w-full max-w-[18px] rounded-[4px] transition-all"
+                    style={{ height: `${pct}%`, background: color, opacity: d.score === 0 ? 0.25 : 0.9 }}
                   />
                 </div>
-                <span className="font-mono text-[10px] font-bold leading-none">{d.shortDay.slice(0, 3)}</span>
-                <span className="text-[10px] tabular-nums leading-none" style={{ color: 'var(--cp-muted)' }}>
+                <span className="font-mono text-[10px] font-semibold leading-none">{d.shortDay.slice(0, 3)}</span>
+                <span className="font-mono text-[10px] tabular-nums leading-none" style={{ color: 'var(--cp-muted)' }}>
                   {d.score === 0 ? '—' : `${d.score}`}
                 </span>
               </button>
             );
           })}
         </div>
-        <p className="rounded-lg px-3 py-2 text-xs leading-relaxed" style={{ background: 'var(--cp-grad-soft)', color: 'var(--cp-ink)' }}>
+        <p className="rounded-[var(--cp-r-tile)] border px-3.5 py-2.5 text-xs leading-relaxed" style={{ background: 'var(--cp-surface-alt)', borderColor: 'var(--cp-border)', color: 'var(--cp-ink)' }}>
           {crunch.nudge}
         </p>
       </section>
 
-      {/* Urgent Deadlines */}
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-base font-bold">Deadline Radar</h2>
-          <button type="button" onClick={onOpenRadar} className="text-xs font-semibold underline" style={{ color: 'var(--cp-copper-strong)' }}>
-            View all ({snapshot.assignments.length})
-          </button>
-        </div>
-        {urgent.length === 0 ? (
-          <div className="cp-card flex items-center gap-2.5 p-4 text-sm" style={{ color: 'var(--cp-success)', background: 'var(--cp-success-soft)' }}>
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {t('noAssignments')}
+      {/* Deadline Radar + Pinned Notices side by side on wider screens */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold tracking-tight">Deadline Radar</h2>
+            <button type="button" onClick={onOpenRadar} className="text-xs font-semibold underline underline-offset-4" style={{ color: 'var(--cp-copper-strong)' }}>
+              View all ({snapshot.assignments.length})
+            </button>
           </div>
-        ) : (
-          <div className="space-y-2">
-            {urgent.map((r) => (
-              <button
-                key={r.assignment.id}
-                type="button"
-                onClick={onOpenRadar}
-                className="cp-card cp-card-interactive flex w-full items-center justify-between gap-3 p-3.5 text-left"
-              >
-                <div>
+          {urgent.length === 0 ? (
+            <div className="cp-card flex items-center gap-2.5 p-4 text-[13px] font-medium" style={{ color: 'var(--cp-success)', borderColor: 'color-mix(in srgb, var(--cp-success) 28%, var(--cp-border))' }}>
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t('noAssignments')}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {urgent.map((r) => (
+                <button
+                  key={r.assignment.id}
+                  type="button"
+                  onClick={onOpenRadar}
+                  className="cp-card cp-card-interactive flex w-full items-center justify-between gap-3 p-3.5 text-left"
+                >
+                  <div className="min-w-0">
+                    <span
+                      className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em]"
+                      style={{ color: r.urgency === 'overdue' ? 'var(--cp-danger)' : 'var(--cp-gold)' }}
+                    >
+                      {r.assignment.subject} · {r.label}
+                    </span>
+                    <div className="mt-0.5 truncate text-sm font-semibold">{r.assignment.title}</div>
+                  </div>
                   <span
-                    className="text-[11px] font-bold uppercase tracking-wide"
-                    style={{ color: r.urgency === 'overdue' ? 'var(--cp-danger)' : 'var(--cp-copper-strong)' }}
-                  >
-                    {r.assignment.subject} · {r.label}
-                  </span>
-                  <div className="font-semibold">{r.assignment.title}</div>
-                </div>
-                <span
-                  className="h-3 w-3 shrink-0 rounded-full"
-                  style={{ background: r.urgency === 'overdue' ? 'var(--cp-danger)' : 'var(--cp-gold)' }}
-                  aria-hidden="true"
-                />
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    style={{ background: r.urgency === 'overdue' ? 'var(--cp-danger)' : 'var(--cp-gold)' }}
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
 
-      {/* Pinned Notices */}
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="flex items-center gap-1.5 text-base font-bold">
-            <Megaphone className="h-4 w-4" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
-            Pinned Notices
-          </h2>
-          <button type="button" onClick={onOpenNotes} className="text-xs font-semibold underline" style={{ color: 'var(--cp-copper-strong)' }}>
-            Notes &amp; notices
-          </button>
-        </div>
-        {pinnedNotices.length === 0 ? (
-          <div className="cp-card p-4 text-sm" style={{ color: 'var(--cp-muted)' }}>{t('noNotices')}</div>
-        ) : (
-          <div className="space-y-2">
-            {pinnedNotices.map((n) => (
-              <article key={n.id} className="cp-card p-4">
-                <div className="mb-1 flex items-start justify-between gap-2">
-                  <h3 className="font-bold">📌 {n.title}</h3>
-                  <button
-                    type="button"
-                    onClick={() => speakNotice(n.id, `${n.title}. ${n.body}`)}
-                    className="cp-btn cp-btn-secondary min-h-[36px] shrink-0 px-2.5 text-xs"
-                    aria-label={speakingId === n.id ? t('stopReading') : t('readAloud')}
-                  >
-                    {speakingId === n.id ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                    {speakingId === n.id ? t('stopReading') : t('readAloud')}
-                  </button>
-                </div>
-                <p className="text-sm" style={{ color: 'var(--cp-muted)' }}>{n.body}</p>
-              </article>
-            ))}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-1.5 text-[15px] font-semibold tracking-tight">
+              <Megaphone className="h-4 w-4" style={{ color: 'var(--cp-copper-strong)' }} aria-hidden="true" />
+              Pinned Notices
+            </h2>
+            <button type="button" onClick={onOpenNotes} className="text-xs font-semibold underline underline-offset-4" style={{ color: 'var(--cp-copper-strong)' }}>
+              Notes &amp; notices
+            </button>
           </div>
-        )}
-      </section>
+          {pinnedNotices.length === 0 ? (
+            <div className="cp-card p-4 text-[13px]" style={{ color: 'var(--cp-muted)' }}>{t('noNotices')}</div>
+          ) : (
+            <div className="space-y-2">
+              {pinnedNotices.map((n) => (
+                <article key={n.id} className="cp-card p-4">
+                  <div className="mb-1 flex items-start justify-between gap-2">
+                    <h3 className="text-sm font-semibold">{n.title}</h3>
+                    <button
+                      type="button"
+                      onClick={() => speakNotice(n.id, `${n.title}. ${n.body}`)}
+                      className="cp-btn cp-btn-secondary min-h-[30px] shrink-0 px-2 py-1 text-[11px]"
+                      aria-label={speakingId === n.id ? t('stopReading') : t('readAloud')}
+                    >
+                      {speakingId === n.id ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                      {speakingId === n.id ? t('stopReading') : t('readAloud')}
+                    </button>
+                  </div>
+                  <p className="text-[13px] leading-relaxed" style={{ color: 'var(--cp-muted)' }}>{n.body}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
 
       {/* Today's Single-Day Digest shortcut */}
-      <section className="cp-card flex flex-wrap items-center justify-between gap-3 p-4" style={{ background: 'var(--cp-grad-soft)' }}>
+      <section className="cp-card flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
         <div>
-          <h2 className="text-sm font-bold">Today&apos;s Digest</h2>
+          <h2 className="text-sm font-semibold">Today&apos;s Digest</h2>
           <p className="text-xs" style={{ color: 'var(--cp-muted)' }}>
             {todaySchedule.wholeDayOverride
               ? `[${todaySchedule.wholeDayOverride.kind.toUpperCase()}] ${todaySchedule.wholeDayOverride.subject}`
               : `${todaySchedule.periods.length} periods · ${dueTodayOnly.length} due today`}
           </p>
         </div>
-        <button type="button" onClick={onOpenDigest} className="cp-btn cp-btn-secondary min-h-[38px] px-3 text-xs">
+        <button type="button" onClick={onOpenDigest} className="cp-btn cp-btn-secondary min-h-[36px] px-3 py-1.5 text-xs">
           <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Preview &amp; WhatsApp
         </button>
       </section>
